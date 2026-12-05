@@ -756,7 +756,7 @@
       h('div', { class: 'card-art' }, cover(e.folder, 'card', kind === 'working'), playButton(e, 'play', kind === 'needs' || kind === 'done')),
       h('a', { class: 'card-link card-name', href: sessionHref(e.key), title: e.first || e.name, 'data-fk': `card:${e.key}` }, e.name),
       h('span', { class: 'card-sub' }, dot(e.account), folderName(e.folder)),
-      h('span', { class: `card-state${kind === 'closed' ? ' is-saved' : ''}` }, kind === 'working' && eq(), stateText(e)));
+      h('span', { class: `card-state${kind === 'closed' ? ' is-saved' : ''}` }, kind === 'working' && eq(), h('span', { class: 'card-state-text' }, stateText(e))));
   }
 
   // The play button: Open for a running session, Resume for a saved one.
