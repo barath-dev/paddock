@@ -12,8 +12,6 @@
   const SHELF = 12;              // sessions on a shelf
   const FOUND = 50;              // sessions listed for a search
   const COLORS = ['#0f9488', '#7c56d8', '#d0661c', '#c2417c', '#2f6fd0', '#4a8f2f', '#b08412', '#64768a'];
-  // Cover colours: each dark enough for white initials (5:1 or more), picked by the folder's name.
-  const COVERS = ['#2f5fb8', '#1f7a5c', '#9b3b72', '#3d5a80', '#a14a12', '#5b3fc4', '#7a5c1f', '#8a2f2f', '#0f6e78', '#6a4c93', '#b03a48', '#2d6a4f'];
   const TOOLS = { claude: 'Claude Code', codex: 'Codex' };
 
   const S = {
@@ -201,19 +199,247 @@
   }
   const dot = (name) => h('span', { class: 'dot', style: { '--acct': accountColor(name) } });
 
-  // A project's cover: a colour picked by its folder, and the initials of its name.
-  function coverOf(id) {
-    let hash = 0;
-    for (const c of id) hash = (hash * 31 + c.codePointAt(0)) >>> 0;
-    const name = folderName(id);
-    const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    const mono = id === '?' ? '?' : words.length > 1 ? words[0][0] + words[1][0] : (words[0] || name).slice(0, 2);
-    return { color: COVERS[hash % COVERS.length], mono: mono.toUpperCase() };
+  // ------------------------------------------------------------------ covers
+
+  // A project's cover: its own logo when its folder keeps one, otherwise art made from its
+  // name (a palette and a composition picked by it, so it is the same everywhere and every
+  // time). The cover of a project at work moves.
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  // Each starts with a dark colour, the ground, that white text reads on.
+  const PALETTES = [
+    ['#1d3557', '#457b9d', '#a8dadc', '#f1faee'], ['#3d1e6d', '#f25c54', '#f7b267', '#f4845f'],
+    ['#1b4332', '#40916c', '#95d5b2', '#d8f3dc'], ['#4a1942', '#c33c54', '#f2a65a', '#eec170'],
+    ['#264653', '#2a9d8f', '#e9c46a', '#f4a261'], ['#6d2e46', '#e76f51', '#f4a261', '#ffd6a5'],
+    ['#22333b', '#5e7ce2', '#a9bcd0', '#eae0d5'], ['#3a0ca3', '#f72585', '#4cc9f0', '#ffd166'],
+    ['#582f0e', '#a68a64', '#b6ad90', '#ede0d4'], ['#0b3d3a', '#1f8a70', '#bedb39', '#fd7400'],
+    ['#590d22', '#c9184a', '#ff8fa3', '#ffccd5'], ['#03045e', '#0077b6', '#00b4d8', '#90e0ef'],
+  ];
+
+  function hashOf(text) {
+    let hash = 2166136261;
+    for (const c of text) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
+    return hash >>> 0;
   }
-  const cover = (id, size) => {
-    const c = coverOf(id);
-    return h('span', { class: `cover cover-${size}`, style: { '--c': c.color }, 'aria-hidden': 'true' }, h('span', { class: 'mono' }, c.mono));
+  // The same numbers, in the same order, for the same seed.
+  function seeded(seed) {
+    let a = seed;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const svg = (tag, attrs = {}, ...children) => {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+    node.append(...children);
+    return node;
   };
+  const ground = (color) => svg('rect', { width: 100, height: 100, fill: color });
+  const n1 = (v) => Math.round(v * 10) / 10;
+
+  // The compositions, each drawn on a 100 × 100 square. A part with a class moves while the project works.
+  const ARTS = {
+    orbs(r, [bg, a, b, c]) {
+      return [ground(bg), svg('g', { class: 'spin' },
+        svg('circle', { cx: n1(18 + r() * 30), cy: n1(22 + r() * 30), r: n1(28 + r() * 10), fill: a }),
+        svg('circle', { cx: n1(50 + r() * 30), cy: n1(45 + r() * 30), r: n1(22 + r() * 12), fill: b, opacity: 0.92 }),
+        svg('circle', { cx: n1(30 + r() * 40), cy: n1(60 + r() * 25), r: n1(9 + r() * 10), fill: c }))];
+    },
+    waves(r, [bg, a, b, c]) {
+      // Each band repeats every 50, so sliding it by 50 loops without a jump.
+      const band = (y, amp, color, cls) => {
+        let d = `M -100 ${n1(y)}`;
+        for (let x = -100; x < 200; x += 50) d += ` q 12.5 ${n1(-amp)} 25 0 t 25 0`;
+        return svg('path', { d: `${d} V 110 H -100 Z`, fill: color, class: cls });
+      };
+      return [ground(bg), band(34 + r() * 8, 6 + r() * 6, a, 'slide'), band(54 + r() * 8, 5 + r() * 6, b, 'slide-back'), band(74 + r() * 6, 4 + r() * 5, c, 'slide')];
+    },
+    bauhaus(r, [bg, a, b, c]) {
+      const out = [ground(bg)];
+      for (let i = 0; i < 4; i++) {
+        const x = (i % 2) * 50;
+        const y = Math.floor(i / 2) * 50;
+        const fill = [a, b, c][Math.floor(r() * 3)];
+        const shape = [
+          `M ${x} ${y + 50} A 50 50 0 0 1 ${x + 50} ${y} L ${x + 50} ${y + 50} Z`,
+          `M ${x + 5} ${y + 25} a 20 20 0 1 0 40 0 a 20 20 0 1 0 -40 0`,
+          `M ${x} ${y + 50} A 25 25 0 0 1 ${x + 50} ${y + 50} Z`,
+          `M ${x} ${y + 50} L ${x + 50} ${y + 50} L ${x} ${y} Z`,
+        ][Math.floor(r() * 4)];
+        out.push(svg('g', { transform: `rotate(${Math.floor(r() * 4) * 90} ${x + 25} ${y + 25})` }, svg('path', { d: shape, fill, class: i === 1 || i === 2 ? 'pulse' : '' })));
+      }
+      return out;
+    },
+    sunrise(r, [bg, a, b, c]) {
+      const horizon = n1(58 + r() * 12);
+      const out = [ground(bg), svg('circle', { class: 'rise', cx: n1(30 + r() * 40), cy: horizon, r: n1(26 + r() * 8), fill: b })];
+      // Lines of sky across the sun.
+      for (let i = 0; i < 4; i++) out.push(svg('rect', { x: 0, y: n1(horizon - 4 - i * 7), width: 100, height: n1(1.6 + i * 0.4), fill: bg }));
+      out.push(svg('rect', { x: 0, y: horizon, width: 100, height: n1(100 - horizon), fill: a }));
+      out.push(svg('rect', { x: 0, y: n1(horizon + 8 + r() * 6), width: 100, height: 100, fill: c, opacity: 0.85 }));
+      return out;
+    },
+    rings(r, [bg, a, b, c]) {
+      const cx = r() < 0.5 ? 0 : 100;
+      const cy = r() < 0.5 ? 0 : 100;
+      const set = svg('g', { class: 'breathe', 'data-origin': `${cx} ${cy}` });
+      for (let i = 7; i >= 1; i--) set.append(svg('circle', { cx, cy, r: i * 18, fill: [bg, a, b, c][i % 4] }));
+      return [ground(bg), set];
+    },
+    stripes(r, [bg, a, b, c]) {
+      // One run of stripes 50 wide, repeated, so sliding by 50 loops without a jump.
+      const count = 3 + Math.floor(r() * 3);
+      const widths = Array.from({ length: count }, () => 1 + r() * 2);
+      const sum = widths.reduce((s, w) => s + w, 0);
+      const run = svg('g', { class: 'slide' });
+      for (let x = -150, k = 0; x < 250; k++) {
+        const w = (widths[k % count] / sum) * 50;
+        run.append(svg('rect', { x: n1(x), y: -60, width: n1(w + 0.6), height: 220, fill: [a, b, c, bg][k % count % 4] }));
+        x += w;
+      }
+      return [ground(bg), svg('g', { transform: `rotate(${[-35, 35, -55, 55][Math.floor(r() * 4)]} 50 50)` }, run)];
+    },
+    mountains(r, [bg, a, b, c]) {
+      const ridge = (base, rough, color, opacity) => {
+        let d = `M 0 ${n1(base)}`;
+        for (let x = 12.5; x <= 100; x += 12.5) d += ` L ${x} ${n1(base - r() * rough)}`;
+        return svg('path', { d: `${d} V 100 H 0 Z`, fill: color, opacity });
+      };
+      return [ground(bg), svg('circle', { class: 'pulse', cx: n1(20 + r() * 60), cy: n1(20 + r() * 12), r: n1(7 + r() * 5), fill: c }),
+        ridge(62, 26, b, 0.7), ridge(76, 22, a, 1), ridge(90, 12, c, 0.9)];
+    },
+    dots(r, [bg, a, b, c]) {
+      const set = svg('g', { class: 'twinkle' });
+      for (let i = 0; i < 16; i++) {
+        set.append(svg('circle', { cx: 12.5 + (i % 4) * 25, cy: 12.5 + Math.floor(i / 4) * 25, r: n1(3 + r() * 9), fill: [a, b, c][Math.floor(r() * 3)] }));
+      }
+      return [ground(bg), set];
+    },
+  };
+  const ART_NAMES = Object.keys(ARTS);
+
+  // The art for a folder: drawn once, then copied for each cover.
+  const drawn = new Map();
+  function artOf(id) {
+    if (!drawn.has(id)) {
+      const hash = hashOf(id);
+      const palette = PALETTES[(hash >>> 8) % PALETTES.length];
+      const picture = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true', focusable: 'false' },
+        ...ARTS[ART_NAMES[hash % ART_NAMES.length]](seeded(hash), palette));
+      drawn.set(id, { picture, ground: palette[0] });
+    }
+    return drawn.get(id);
+  }
+
+  // Colour helpers for the tint behind a cover's page.
+  const hexOf = (rgb) => `#${rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
+  const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const mixHex = (hex, to, f) => hexOf(rgbOf(hex).map((v, i) => v * (1 - f) + rgbOf(to)[i] * f));
+  function luminance(hex) {
+    const [r, g, b] = rgbOf(hex).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  // Darker until white text reads on it at 4.5:1.
+  function forWhiteText(hex) {
+    let color = hex;
+    for (let i = 0; i < 20 && 1.05 / (luminance(color) + 0.05) < 4.5; i++) color = mixHex(color, '#000000', 0.12);
+    return color;
+  }
+
+  // Logos read from the project folders: folder id → { url, color, field }. Asked for once each, a few at a time.
+  const logos = new Map();
+  const asked = new Set();
+  const waiting = [];
+  let fetching = 0;
+  let logoCount = 0;
+  function askLogo(id) {
+    if (id === '?' || asked.has(id) || !token) return;
+    asked.add(id);
+    waiting.push(id);
+    pumpLogos();
+  }
+  function pumpLogos() {
+    while (fetching < 3 && waiting.length) {
+      const id = waiting.shift();
+      fetching++;
+      fetchLogo(id).then((logo) => {
+        if (!logo) return;
+        logos.set(id, logo);
+        logoCount++;
+        render();
+      }).finally(() => { fetching--; pumpLogos(); });
+    }
+  }
+  async function fetchLogo(id) {
+    try {
+      const response = await fetch(`/api/project/icon?folder=${encodeURIComponent(folderPath(id))}`, { headers: { 'X-CC-Token': token } });
+      if (!response.ok) return null;
+      const url = URL.createObjectURL(await response.blob());
+      const look = await logoLook(url);
+      if (!look) { URL.revokeObjectURL(url); return null; }
+      // A light logo goes on a dark field, any other on a pale field of its own colour.
+      const field = look.light ? '#1d1d21' : mixHex(look.color || '#8a8a92', '#ffffff', 0.86);
+      return { url, color: look.color, field };
+    } catch {
+      return null;
+    }
+  }
+  // A logo's main colour (its most colourful pixels, greys left out) and whether it is mostly light.
+  function logoLook(url) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const size = 24;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, size, size);
+          const px = ctx.getImageData(0, 0, size, size).data;
+          let sum = [0, 0, 0];
+          let weight = 0;
+          let light = 0;
+          let opaque = 0;
+          for (let i = 0; i < px.length; i += 4) {
+            if (px[i + 3] < 128) continue;
+            opaque++;
+            const max = Math.max(px[i], px[i + 1], px[i + 2]);
+            const min = Math.min(px[i], px[i + 1], px[i + 2]);
+            if (min > 215) light++;
+            const sat = max ? (max - min) / max : 0;
+            if (sat < 0.25 || max < 40) continue;
+            const w = sat * sat;
+            sum = sum.map((v, k) => v + px[i + k] * w);
+            weight += w;
+          }
+          if (!opaque) return resolve(null);
+          resolve({ color: weight ? hexOf(sum.map((v) => v / weight)) : null, light: light / opaque > 0.6 });
+        } catch {
+          resolve({ color: null, light: false });
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }
+
+  // The colour behind a project's page: its logo's, or its art's ground, dark enough for white text.
+  const tintOf = (id) => forWhiteText((logos.get(id) && logos.get(id).color) || artOf(id).ground);
+
+  function cover(id, size, live = false) {
+    const logo = logos.get(id);
+    const cls = `cover cover-${size}${live ? ' is-live' : ''}`;
+    if (logo) return h('span', { class: `${cls} has-logo`, style: { '--c': logo.field }, 'aria-hidden': 'true' }, h('img', { src: logo.url, alt: '', draggable: false }));
+    askLogo(id);
+    const art = artOf(id);
+    const picture = art.picture.cloneNode(true);
+    // A part that grows from a corner grows from that corner (set on each copy, through CSSOM).
+    for (const part of picture.querySelectorAll('[data-origin]')) part.style.setProperty('transform-origin', part.dataset.origin.split(' ').map((v) => `${v}px`).join(' '));
+    return h('span', { class: cls, style: { '--c': art.ground }, 'aria-hidden': 'true' }, picture);
+  }
 
   // Running sessions and saved conversations, one entry each, as the other pages make them.
   function allEntries() {
@@ -375,7 +601,7 @@
     entries = allEntries();
     const editor = window.ccEditor && window.ccEditor.current();
     const signature = JSON.stringify([S.route, S.q, S.account, S.filter, S.current, S.rail, S.queue, S.renaming, Math.floor(Date.now() / 60000),
-      S.range, S.metric, S.spent && S.spent.key,
+      S.range, S.metric, S.spent && S.spent.key, logoCount,
       entries.map((e) => [e.key, e.name, e.status, e.open, e.pinned, e.at, e.prompts, worthALook(e), e.loop && e.loop.dismissed]),
       S.teams, S.usage && S.usage.at, S.data.accounts.map((a) => [a.name, a.color, a.removed]), S.data.pinnedFolders, editor && editor.name]);
     if (!force && signature === shown) return;
@@ -436,7 +662,7 @@
         h('a', { class: `lib-item${p.needs ? ' needs' : ''}`, href: projectHref(p.id), 'aria-current': here === p.id ? 'page' : null, 'data-fk': `lib:${p.id}`,
           title: S.rail ? `${p.name}${p.needs ? ` · ${p.needs} need${p.needs === 1 ? 's' : ''} you` : p.working ? ' · working' : ''}` : p.path,
           'aria-label': S.rail ? `${p.name}${p.needs ? `, ${p.needs} need you` : p.working ? ', working' : ''}` : null },
-        cover(p.id, 's'),
+        cover(p.id, 's', p.working > 0),
         h('span', { class: 'lib-text' },
           h('span', { class: 'lib-name' }, p.name),
           h('span', { class: 'lib-sub' }, p.pinned && icon('pin'), [plural(p.sessions.length, 'session'), !p.needs && !p.working && (p.open ? `${p.open} open` : ago(p.at))].filter(Boolean).join(' · '))),
@@ -455,7 +681,7 @@
     } else if (S.route.view === 'project') {
       const p = list.find((x) => x.id === S.route.id);
       if (p) {
-        tint = coverOf(p.id).color;
+        tint = tintOf(p.id);
         mode = 'is-hero';
       }
       body = projectView(p);
@@ -466,12 +692,12 @@
     } else if (S.route.view === 'session') {
       const e = entries.find((x) => x.key === S.route.key);
       if (e) {
-        tint = coverOf(e.folder).color;
+        tint = tintOf(e.folder);
         mode = 'is-stage';
       }
       body = nowView(e);
     } else {
-      if (list.length) tint = coverOf(list[0].id).color;
+      if (list.length) tint = tintOf(list[0].id);
       body = homeView(list, current);
     }
     view.className = `panel view${mode ? ` ${mode}` : ''}`;
@@ -505,7 +731,7 @@
         h('p', {}, needs ? h('b', {}, `${needs} need${needs === 1 ? 's' : ''} you`) : null, needs && parts.length ? ' · ' : null,
           parts.length ? parts.flatMap((part, i) => (i ? [' · ', part] : [part])) : needs ? null : 'Nothing running right now.')),
       h('div', { class: 'tiles' }, list.slice(0, TILES).map((p) => h('a', { class: 'tile', href: projectHref(p.id), title: p.path, 'data-fk': `tile:${p.id}` },
-        cover(p.id, 'tile'),
+        cover(p.id, 'tile', p.working > 0),
         h('span', { class: 'tile-name' }, p.name),
         p.needs ? h('span', { class: 'badge' }, `${p.needs} need${p.needs === 1 ? 's' : ''} you`) : p.working ? eq() : null))),
       live.length > 0 && shelf('Live now', live, S.queue ? null : ['Show queue', () => toggleQueue(true)]),
@@ -527,7 +753,7 @@
   function card(e) {
     const kind = kindOf(e);
     return h('div', { class: 'card', 'data-kind': kind },
-      h('div', { class: 'card-art' }, cover(e.folder, 'card'), playButton(e, 'play', kind === 'needs' || kind === 'done')),
+      h('div', { class: 'card-art' }, cover(e.folder, 'card', kind === 'working'), playButton(e, 'play', kind === 'needs' || kind === 'done')),
       h('a', { class: 'card-link card-name', href: sessionHref(e.key), title: e.first || e.name, 'data-fk': `card:${e.key}` }, e.name),
       h('span', { class: 'card-sub' }, dot(e.account), folderName(e.folder)),
       h('span', { class: `card-state${kind === 'closed' ? ' is-saved' : ''}` }, kind === 'working' && eq(), stateText(e)));
@@ -600,7 +826,7 @@
 
     return [
       h('header', { class: 'hero' },
-        cover(p.id, 'hero'),
+        cover(p.id, 'hero', p.working > 0),
         h('div', { class: 'hero-text' },
           h('span', { class: 'hero-kind' }, `Project folder${p.pinned ? ' · pinned' : ''}`),
           h('h1', { title: p.path }, p.name),
@@ -693,7 +919,7 @@
       h('div', { class: 'from' }, 'Playing from ', h('button', { type: 'button', onclick: () => go(projectHref(e.folder)) }, folderName(e.folder))),
       h('div', { class: 'stage' },
         h('div', { class: 'stage-card' },
-          cover(e.folder, 'stage'),
+          cover(e.folder, 'stage', kind === 'working'),
           S.renaming === e.key ? renameBox(e) : h('h1', { title: e.renamed ? 'Named in Paddock' : null }, e.name),
           h('p', { class: 'stage-sub' }, dot(e.account), ` ${e.account} · ${TOOLS[e.tool] || e.tool}`),
           h('span', { class: `pill${kind === 'needs' ? ' is-needs' : kind === 'done' ? ' is-done' : ''}` }, kind === 'working' ? eq() : icon(pill[1]), pill[0]),
@@ -1074,7 +1300,7 @@
     const kind = kindOf(e);
     return h('button', { type: 'button', class: `q-item${isCurrent ? ' is-current' : ''}`, 'data-fk': `q:${e.key}`, title: e.first || e.name,
       onclick: () => { pick(e); go(sessionHref(e.key)); } },
-    cover(e.folder, 'xs'),
+    cover(e.folder, 'xs', kind === 'working'),
     h('span', { class: 'q-text' },
       h('span', { class: 'q-name' }, e.name),
       h('span', { class: 'q-sub' }, dot(e.account), folderName(e.folder))),
@@ -1131,7 +1357,7 @@
     const order = steps(e);
     fill(bar,
       h('div', { class: 'now' },
-        cover(e.folder, 'm'),
+        cover(e.folder, 'm', kindOf(e) === 'working'),
         h('span', { class: 'now-text' },
           h('button', { type: 'button', class: 'now-name', title: e.first || e.name, 'data-fk': 'bar-name', onclick: () => go(sessionHref(e.key)) }, e.name),
           h('span', { class: 'now-sub' }, dot(e.account), `${folderName(e.folder)} · ${e.account}`)),

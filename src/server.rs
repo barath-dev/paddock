@@ -21,6 +21,7 @@ use crate::tools::{self, AuthInfo, Tool};
 use crate::closing;
 use crate::editors;
 use crate::history::{self, Artifact, Tokens};
+use crate::logos;
 use crate::loops;
 use crate::os;
 use crate::pins::{self, Pins};
@@ -501,6 +502,24 @@ impl App {
         Ok(json!({ "editor": editors::open(editor, &folder)? }))
     }
 
+    /// A project folder's own logo, if it keeps one: `?folder=<path, ~ for home>`.
+    fn project_icon(&self, query: &str) -> Result<Option<(&'static str, Vec<u8>)>> {
+        let Some(folder) = query_value(query, "folder") else {
+            return err("Missing 'folder'.");
+        };
+        // The page names folders as it shows them, with ~ for the home folder.
+        let folder = expand_tilde(&folder);
+        let listing = self.sessions(false)?;
+        let items = history::history_items()?;
+        // Only a folder a session ran in, so the page cannot use this to look around the disk.
+        let known = listing.0.iter().map(|s| s.cwd.as_str()).chain(items.iter().map(|i| i.cwd.as_str()));
+        let mut known = known.filter(|cwd| !cwd.is_empty());
+        if !folder.is_absolute() || !known.any(|cwd| Path::new(cwd) == folder) {
+            return err("No session ran in that folder.");
+        }
+        Ok(logos::find(&folder))
+    }
+
     /// Name a session, or with an empty title go back to Claude Code's own.
     fn rename(&self, account: &str, session_id: &str, title: &str) -> Result<Value> {
         let acc = accounts::get_account(account)?;
@@ -661,6 +680,27 @@ fn links(artifacts: &[Artifact]) -> Value {
 
 // ------------------------------------------------------------------- transport
 
+/// A query parameter's value, decoded from the page's encodeURIComponent.
+fn query_value(query: &str, name: &str) -> Option<String> {
+    let raw = query.split('&').find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))?.as_bytes();
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let escaped = (raw[i] == b'%').then(|| raw.get(i + 1..i + 3)).flatten();
+        match escaped.and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()) {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(raw[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 fn header(request: &Request, name: &str) -> String {
     request
         .headers()
@@ -682,7 +722,8 @@ fn respond(request: Request, status: u16, content_type: &str, body: Vec<u8>) {
         ("Cache-Control", "no-store"),
         ("X-Content-Type-Options", "nosniff"),
         ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'"),
+        // blob: for project logos, which the page reads with its key and shows itself.
+        ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"),
     ] {
         if let Ok(h) = Header::from_bytes(name.as_bytes(), value.as_bytes()) {
             response.add_header(h);
@@ -739,6 +780,14 @@ fn handle(app: &App, mut request: Request) {
     // Any authorised request means a page (or the command line) is using the server.
     app.last_seen.store(now_ms(), Ordering::SeqCst);
 
+    // A project's logo is an image, not JSON.
+    if is_get && path == "/api/project/icon" {
+        return match app.project_icon(&query) {
+            Ok(Some((content_type, bytes))) => respond(request, 200, content_type, bytes),
+            Ok(None) => respond_json(request, 404, &json!({ "error": "No logo in that folder." })),
+            Err(e) => respond_json(request, 400, &json!({ "error": e.0 })),
+        };
+    }
     let result = if is_get {
         match path.as_str() {
             // "cc-sessions" stays its name here: a 2.7 command that has just updated the

@@ -13,6 +13,7 @@ mod closing;
 mod codex;
 mod editors;
 mod history;
+mod logos;
 mod loops;
 mod migrate;
 mod os;

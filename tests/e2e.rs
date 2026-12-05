@@ -767,6 +767,44 @@ fn open_in_editor() {
     assert_eq!(open(json!({ "account": "work", "sessionId": session_id })).0, 400, "the editor is required");
 }
 
+#[test]
+fn project_logo() {
+    let mut m = Machine::new("logo", 47821);
+    // A project under the home folder with a logo, one whose "logo" is not an image, and a
+    // folder no session ran in.
+    let site = m.home.join("work").join("my site");
+    fs::create_dir_all(site.join("public")).unwrap();
+    fs::write(site.join("public").join("favicon.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"/>"#).unwrap();
+    let plain = m.root.join("code").join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    fs::write(plain.join("logo.png"), "not an image").unwrap();
+    let elsewhere = m.root.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("logo.svg"), "<svg/>").unwrap();
+    for (dir, folder, id) in [("-home-work-my-site", &site, "aaaa0009-3333-4444-5555-666677778888"), ("-code-plain", &plain, "aaaa0010-3333-4444-5555-666677778888")] {
+        let project = m.account("work").join("projects").join(dir);
+        fs::create_dir_all(&project).unwrap();
+        let line = json!({ "type": "user", "cwd": folder, "timestamp": "2026-11-10T06:20:00.000Z", "message": { "role": "user", "content": "hello" } });
+        fs::write(project.join(format!("{id}.jsonl")), line.to_string()).unwrap();
+    }
+    m.seal();
+
+    assert!(m.run(&["--no-open"]).status.success());
+    let token = m.token();
+    let icon = |folder: &str| m.get(&format!("/api/project/icon?folder={folder}"), Some(&token), None);
+    // The page names the folder with a ~ and encodes it as a URL does.
+    let (status, body) = icon("~%2Fwork%2Fmy%20site");
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("<svg"), "the logo itself: {body}");
+    let plain_folder: String = plain.to_string_lossy().bytes().map(|b| format!("%{b:02X}")).collect();
+    assert_eq!(icon(&plain_folder).0, 404, "a file named like a logo that is not an image");
+    let elsewhere_folder: String = elsewhere.to_string_lossy().bytes().map(|b| format!("%{b:02X}")).collect();
+    assert_eq!(icon(&elsewhere_folder).0, 400, "a folder no session ran in");
+    assert_eq!(icon("work").0, 400, "a relative folder");
+    assert_eq!(m.get("/api/project/icon", Some(&token), None).0, 400, "no folder");
+    assert_eq!(m.get("/api/project/icon?folder=~%2Fwork%2Fmy%20site", None, None).0, 401, "the key is needed");
+}
+
 /// A transcript of `replies` replies in /code/app, with Claude's tool calls and their results.
 /// `round(n)` gives each reply's tool call, as (tool, input, result text, is it an error).
 fn work_transcript(project: &Path, session_id: &str, first: &str, prompts: &[(usize, &str)], replies: usize, round: impl Fn(usize) -> (&'static str, Value, String, bool)) {

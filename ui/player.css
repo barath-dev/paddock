@@ -202,10 +202,28 @@ a { color: inherit; text-decoration: none; }
 
 /* ------------------------------------------------------------------ covers */
 
-/* A square in the project's colour with its initials; the circle makes it look like art. */
-.cover { position: relative; overflow: hidden; display: grid; place-items: center; flex: none; aspect-ratio: 1; border-radius: 4px; background: var(--c, #3d5a80); color: #ffffff; container-type: inline-size; }
-.cover::after { content: ""; position: absolute; width: 72%; height: 72%; right: -22%; bottom: -24%; border-radius: 50%; background: rgb(255 255 255 / 0.16); }
-.cover .mono { position: relative; z-index: 1; font-size: 32cqw; font-weight: 800; letter-spacing: 0.01em; line-height: 1; }
+/* A square of art made from the project's name, or its own logo on a field of its colour. */
+.cover { position: relative; overflow: hidden; display: block; flex: none; aspect-ratio: 1; border-radius: 4px; background: var(--c, #3d5a80); color: #ffffff; }
+.cover > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cover.has-logo { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.07); }
+.cover.has-logo img { position: absolute; inset: 16%; width: 68%; height: 68%; object-fit: contain; }
+/* While the project works its art moves, like a record playing. */
+.cover.is-live .spin { animation: art-spin 18s linear infinite; transform-origin: 50px 50px; }
+.cover.is-live .slide { animation: art-slide 6s linear infinite; }
+.cover.is-live .slide-back { animation: art-slide 9s linear infinite reverse; }
+.cover.is-live .pulse { animation: art-pulse 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.cover.is-live .rise { animation: art-rise 3.2s ease-in-out infinite alternate; }
+.cover.is-live .breathe { animation: art-breathe 3.6s ease-in-out infinite; }
+.cover.is-live .twinkle circle:nth-child(3n) { animation: art-twinkle 1.8s ease-in-out infinite; }
+.cover.is-live .twinkle circle:nth-child(3n + 1) { animation: art-twinkle 2.4s ease-in-out -0.8s infinite; }
+.cover.has-logo.is-live img { animation: art-bob 2.4s ease-in-out infinite; }
+@keyframes art-spin { to { transform: rotate(360deg); } }
+@keyframes art-slide { to { transform: translateX(-50px); } }
+@keyframes art-pulse { 50% { transform: scale(0.8); } }
+@keyframes art-rise { to { transform: translateY(-7px); } }
+@keyframes art-breathe { 50% { transform: scale(1.1); } }
+@keyframes art-twinkle { 50% { opacity: 0.3; } }
+@keyframes art-bob { 50% { transform: translateY(-6%) scale(1.04); } }
 .cover-s { width: 48px; }
 .cover-xs { width: 44px; }
 .cover-m { width: 56px; }
@@ -399,6 +417,7 @@ a { color: inherit; text-decoration: none; }
   --heat-4: var(--accent);
 }
 .usage-cover { display: grid; place-items: center; }
+.usage-cover::after { content: ""; position: absolute; width: 72%; height: 72%; right: -22%; bottom: -24%; border-radius: 50%; background: rgb(255 255 255 / 0.16); }
 .usage-cover .cc-icon { position: relative; z-index: 1; width: 44%; height: 44%; stroke-width: 1.6; }
 .hero-unit { font-size: 0.42em; font-weight: 800; letter-spacing: -0.02em; }
 .greet-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
@@ -592,6 +611,7 @@ a.meter-row:hover { background: var(--hover); }
   .toasts { bottom: 90px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .cover.is-live *, .cover.is-live img { animation: none !important; }
   .eq i { animation: none; height: 8px; }
   .track-bar.is-working i { animation: none; left: 0; width: 100%; }
   .play, .go, .bar-play { transition: none; }

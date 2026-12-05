@@ -198,8 +198,11 @@ tracks, and what needs you as the queue. Pick it in Settings › Appearance › 
 page then opens on it (`/player`). It has a dark look and a light one, following Settings
 › Appearance › Theme.
 
-- **Your projects**, on the left: each folder with a cover made from its name, a badge
-  when sessions in it need you and moving bars while one is working. Account chips show
+- **Your projects**, on the left: each folder with a cover, a badge when sessions in it
+  need you and moving bars while one is working. A cover is the project's own logo when
+  its folder keeps one where projects usually do (`logo.svg`, `assets/icon.png`,
+  `public/favicon.svg` and the like; only read, and only images), and otherwise art made
+  from its name, the same every time. A working project's cover moves. Account chips show
   one account's projects. The library icon folds the list down to covers.
 - **Home**: what needs you and what is working, the eight projects used most lately,
   **Live now** (open sessions, needing you first), **Jump back in** (saved conversations)
