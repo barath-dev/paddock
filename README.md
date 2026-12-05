@@ -217,9 +217,15 @@ page then opens on it (`/player`). It has a dark look and a light one, following
   through the queue, and the meter shows today's tokens against a usual day.
 - **The queue** (the list icon in the bar) shows what needs you, what is working, then
   the latest from the same project.
+- **Usage** (in the menu, or from today's tokens on Home and in the bar): the tokens used
+  today or in the last 7 days, 30 days or 12 months, against the same time before; all
+  tokens, without cache reads, or output only (the same choice as the Finder layout's
+  Usage). Below it: the busiest day, the days used and the sessions, a column for each day
+  (or hour, for today) or a calendar of the year, when in the week you work, your top
+  projects and sessions, and the tokens by account and, for all time, by model. Point at a
+  column or a day for its tokens; **Show the numbers** lists them as a table.
 - **Search** (`/` to start, Esc to clear) finds projects and sessions by folder, name and
-  prompts. ⌘[ and ⌘] go back and forward. **Usage** and **Teams** open in the Finder
-  layout.
+  prompts. ⌘[ and ⌘] go back and forward. **Teams** opens in the Finder layout.
 
 The templates and primary colour from Settings apply here as on the other layouts.
 

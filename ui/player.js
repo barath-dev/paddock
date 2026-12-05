@@ -29,6 +29,10 @@
     rail: store('cc-player-rail') === '1',       // the library folded to covers
     queue: (store('cc-player-queue') || (innerWidth >= 1280 ? '1' : '0')) === '1',
     renaming: null,    // the key of the session whose name is being typed
+    range: ['today', '7d', '30d', 'year'].includes(store('cc-player-range')) ? store('cc-player-range') : '30d',
+    // All tokens, without cache reads, or output only: the same choice as Finder's Usage.
+    metric: ['all', 'fresh', 'output'].includes(store('cc-concept-metric')) ? store('cc-concept-metric') : 'all',
+    spent: null,       // /api/usage/sessions for the range shown: { key, sessions }
     stopped: false,
   };
   let shown = '';
@@ -128,8 +132,9 @@
 
   // ------------------------------------------------------------------ address
 
-  // #/ is Home, #/p/<folder> a project, #/s/<session key> Now playing.
+  // #/ is Home, #/p/<folder> a project, #/s/<session key> Now playing, #/usage Usage.
   function route() {
+    if (location.hash === '#/usage') return { view: 'usage' };
     try {
       const [, kind, rest] = location.hash.match(/^#\/([ps])\/(.+)$/) || [];
       if (kind === 'p') return { view: 'project', id: decodeURIComponent(rest) };
@@ -370,6 +375,7 @@
     entries = allEntries();
     const editor = window.ccEditor && window.ccEditor.current();
     const signature = JSON.stringify([S.route, S.q, S.account, S.filter, S.current, S.rail, S.queue, S.renaming, Math.floor(Date.now() / 60000),
+      S.range, S.metric, S.spent && S.spent.key,
       entries.map((e) => [e.key, e.name, e.status, e.open, e.pinned, e.at, e.prompts, worthALook(e), e.loop && e.loop.dismissed]),
       S.teams, S.usage && S.usage.at, S.data.accounts.map((a) => [a.name, a.color, a.removed]), S.data.pinnedFolders, editor && editor.name]);
     if (!force && signature === shown) return;
@@ -379,6 +385,7 @@
     const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-fk]');
     const keepFocus = focused && $('#app').contains(focused) ? focused.dataset.fk : null;
 
+    $('#tip').hidden = true;
     const list = projects();
     const current = currentEntry();
     const waiting = entries.filter(needsYou).length;
@@ -404,7 +411,7 @@
       icon(glyph), h('span', {}, label), badge && h('span', { class: 'nav-badge' }, badge));
     fill($('#nav'),
       item('Home', 'house', { href: '#/', 'aria-current': S.route.view === 'home' && !S.q ? 'page' : null, 'data-fk': 'nav:home', onclick: () => { clearSearch(); } }),
-      item('Usage', 'chart-column', { href: '/finder#usage', 'data-fk': 'nav:usage' }),
+      item('Usage', 'chart-column', { href: '#/usage', 'aria-current': S.route.view === 'usage' && !S.q ? 'page' : null, 'data-fk': 'nav:usage', onclick: () => { clearSearch(); } }),
       item('Teams', 'users', { href: '/finder#teams', 'data-fk': 'nav:teams' }, teams ? `${teams} working` : null));
   }
 
@@ -452,6 +459,10 @@
         mode = 'is-hero';
       }
       body = projectView(p);
+    } else if (S.route.view === 'usage') {
+      tint = USAGE_TINT;
+      mode = 'is-hero';
+      body = usageView();
     } else if (S.route.view === 'session') {
       const e = entries.find((x) => x.key === S.route.key);
       if (e) {
@@ -482,7 +493,7 @@
     const usage = todayUsage();
     const hour = new Date().getHours();
     const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const parts = [busy && `${busy} working`, usage && usage.today && `${tokens(usage.today)} tokens today`].filter(Boolean);
+    const parts = [busy && `${busy} working`, usage && usage.today && h('a', { class: 'greet-link', href: '#/usage' }, `${tokens(usage.today)} tokens today`)].filter(Boolean);
 
     const live = all.filter((e) => e.open).sort((a, b) => rank(a) - rank(b) || b.at - a.at).slice(0, SHELF);
     const saved = all.filter((e) => !e.open && e.prompts > 0).sort((a, b) => b.at - a.at).slice(0, SHELF);
@@ -492,7 +503,7 @@
       h('div', { class: 'greet' },
         h('h1', {}, greeting),
         h('p', {}, needs ? h('b', {}, `${needs} need${needs === 1 ? 's' : ''} you`) : null, needs && parts.length ? ' · ' : null,
-          parts.join(' · ') || (needs ? null : 'Nothing running right now.'))),
+          parts.length ? parts.flatMap((part, i) => (i ? [' · ', part] : [part])) : needs ? null : 'Nothing running right now.')),
       h('div', { class: 'tiles' }, list.slice(0, TILES).map((p) => h('a', { class: 'tile', href: projectHref(p.id), title: p.path, 'data-fk': `tile:${p.id}` },
         cover(p.id, 'tile'),
         h('span', { class: 'tile-name' }, p.name),
@@ -714,6 +725,349 @@
     ];
   }
 
+  // -------------------------------------------------------------------- usage
+
+  const METRICS = { all: 'All tokens', fresh: 'Without cache reads', output: 'Output only' };
+  const METRIC_HINTS = {
+    all: 'Input, output and both kinds of cache tokens',
+    fresh: 'Input, output and cache writes: leaves out re-reading the conversation, which is most of the total',
+    output: 'What the model wrote',
+  };
+  const RANGES = { today: ['Today', 'today'], '7d': ['7 days', 'the last 7 days'], '30d': ['30 days', 'the last 30 days'], year: ['12 months', 'the last 12 months'] };
+  const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const USAGE_TINT = '#5b3fc4';
+
+  // A row of tokens, [input, output, cache write, cache read] or { input, ... }, as the chosen metric counts it.
+  function metricOf(t) {
+    if (!t) return 0;
+    const [input, output, write, read] = Array.isArray(t) ? t.slice(-4) : [t.input || 0, t.output || 0, t.cacheWrite || 0, t.cacheRead || 0];
+    return S.metric === 'output' ? output : S.metric === 'fresh' ? input + output + write : input + output + write + read;
+  }
+
+  const dayStart = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+  const weekday = (ms) => (new Date(ms).getDay() + 6) % 7;   // Monday first
+  const dayName = (ms, long = false) => new Date(ms).toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' });
+  const hourName = (h) => `${String(h).padStart(2, '0')}:00`;
+
+  // The time shown, in this browser's own days: today, or the last 7, 30 or 365 days with today.
+  function rangeOf(range) {
+    const today = dayStart(Date.now());
+    const days = { today: 1, '7d': 7, '30d': 30, year: 365 }[range];
+    const from = addDays(today, 1 - days);
+    return { range, days, from, prev: addDays(from, -days), today };
+  }
+
+  // Each hour's tokens for the chosen account: [ms the hour starts, tokens].
+  function hourRows() {
+    const rows = [];
+    for (const [name, data] of Object.entries((S.usage && S.usage.accounts) || {})) {
+      if (S.account && name !== S.account) continue;
+      for (const row of data.hours) {
+        const v = metricOf(row);
+        if (v) rows.push([row[0] * 3600000, v, name]);
+      }
+    }
+    return rows;
+  }
+
+  // A round number at or above the largest, for the top of an axis.
+  function niceTop(max) {
+    if (max <= 0) return 1;
+    const step = 10 ** Math.floor(Math.log10(max));
+    return [1, 2, 2.5, 5, 10].map((m) => m * step).find((v) => v >= max);
+  }
+
+  // Four steps of one hue, from the quartiles of the values above zero; 0 is an empty cell.
+  function levels(values) {
+    const sorted = values.filter((v) => v > 0).sort((a, b) => a - b);
+    const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] || 0;
+    const cuts = [at(0.25), at(0.5), at(0.75)];
+    return (v) => (v <= 0 ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4);
+  }
+
+  // The sessions that used tokens in the range, most first, read once per range and minute.
+  async function loadSpent() {
+    const r = rangeOf(S.range);
+    const from = Math.floor(r.from / 3600000);
+    const to = Math.floor(Date.now() / 3600000) + 1;
+    const key = `${S.range}|${from}|${Math.floor(Date.now() / 60000)}`;
+    if (S.spent && S.spent.key === key) return;
+    try {
+      const got = await api(`/api/usage/sessions?from=${from}&to=${to}`);
+      S.spent = { key, range: S.range, sessions: got.sessions };
+      render();
+    } catch { /* the lists wait for the next try */ }
+  }
+
+  // One tooltip for every chart: the value first, then what it is. Text only, never markup.
+  function tip(el, value, label) {
+    const show = () => {
+      const box = $('#tip');
+      fill(box, h('b', {}, value), h('span', {}, label));
+      box.hidden = false;
+      const at = el.getBoundingClientRect();
+      const size = box.getBoundingClientRect();
+      box.style.setProperty('left', `${Math.max(8, Math.min(at.left + at.width / 2 - size.width / 2, innerWidth - size.width - 8))}px`);
+      box.style.setProperty('top', `${at.top - size.height - 8 < 8 ? at.bottom + 8 : at.top - size.height - 8}px`);
+    };
+    const hide = () => { $('#tip').hidden = true; };
+    el.addEventListener('pointerenter', show);
+    el.addEventListener('pointerleave', hide);
+    el.addEventListener('focus', show);
+    el.addEventListener('blur', hide);
+    return el;
+  }
+
+  function usageView() {
+    if (!S.usage) return h('p', { class: 'empty' }, 'Reading your usage…');
+    const r = rangeOf(S.range);
+    const rows = hourRows();
+    const inRange = rows.filter(([at]) => at >= r.from);
+    const total = inRange.reduce((n, [, v]) => n + v, 0);
+    // Against the same stretch of the time before: today so far against yesterday up to this hour.
+    const until = r.prev + (Date.now() - r.from);
+    const before = rows.filter(([at]) => at >= r.prev && at < until).reduce((n, [, v]) => n + v, 0);
+    const change = before ? Math.round(((total - before) / before) * 100) : null;
+    const [rangeLabel, rangeWords] = RANGES[S.range];
+    const choice = (group, id, label, current, set, hint) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(current === id), title: hint || null, 'data-fk': `${group}:${id}`,
+      onclick: () => { set(id); render(true); } }, label);
+    const setRange = (id) => { S.range = id; store('cc-player-range', id); loadSpent(); };
+    const setMetric = (id) => { S.metric = id; store('cc-concept-metric', id); };
+    const whose = S.account ? ` · ${S.account}` : '';
+
+    return [
+      h('header', { class: 'hero' },
+        h('span', { class: 'cover cover-hero usage-cover', style: { '--c': USAGE_TINT }, 'aria-hidden': 'true' }, icon('chart-column')),
+        h('div', { class: 'hero-text' },
+          h('span', { class: 'hero-kind' }, `Usage · ${METRICS[S.metric]}${whose}`),
+          h('h1', {}, total ? tokens(total) : '0', h('span', { class: 'hero-unit' }, ' tokens')),
+          h('p', { class: 'hero-meta' }, S.range === 'today' ? 'today' : `in ${rangeWords}`,
+            change !== null && total ? `\u00a0· ${Math.abs(change)}% ${change >= 0 ? 'more' : 'less'} than ${S.range === 'today' ? 'yesterday by this time' : S.range === 'year' ? 'the 12 months before' : `the ${r.days} days before`}` : ''))),
+      h('div', { class: 'content album usage' },
+        h('div', { class: 'usage-filters' },
+          h('div', { class: 'filters', role: 'group', 'aria-label': 'Time' }, Object.entries(RANGES).map(([id, [label]]) => choice('range', id, label, S.range, setRange))),
+          h('div', { class: 'filters', role: 'group', 'aria-label': 'Which tokens' }, Object.entries(METRICS).map(([id, label]) => choice('metric', id, label, S.metric, setMetric, METRIC_HINTS[id])))),
+        !total
+          ? h('p', { class: 'empty' }, `No tokens in ${rangeWords}${S.account ? ` for ${S.account}` : ''}.`)
+          : [
+            kpis(r, inRange),
+            S.range === 'year' ? calendar(r, inRange) : overTime(r, inRange, rangeLabel),
+            S.range !== 'today' && weekHours(inRange, rangeWords),
+            h('div', { class: 'usage-pair' }, topProjects(), topSessions()),
+            !S.account && byAccount(inRange),
+            byModel(),
+          ]),
+    ];
+  }
+
+  function kpis(r, rows) {
+    const tile = (label, value, note) => h('div', { class: 'kpi' }, h('span', { class: 'kpi-label' }, label), h('b', { class: 'kpi-value' }, value), note && h('span', { class: 'kpi-note' }, note));
+    const sessions = S.spent && S.spent.range === S.range ? S.spent.sessions.filter((x) => !S.account || x.account === S.account).length : null;
+    const sessionsTile = tile('Sessions', sessions === null ? '…' : sessions >= 50 ? '50+' : String(sessions), 'that used tokens');
+    if (r.range === 'today') {
+      const byHour = new Map();
+      for (const [at, v] of rows) byHour.set(new Date(at).getHours(), (byHour.get(new Date(at).getHours()) || 0) + v);
+      const [busiest, most] = [...byHour].sort((a, b) => b[1] - a[1])[0] || [0, 0];
+      const now = byHour.get(new Date().getHours()) || 0;
+      return h('div', { class: 'kpis' },
+        tile('This hour', tokens(now)),
+        tile('Busiest hour', tokens(most), `${hourName(busiest)}–${hourName((busiest + 1) % 24)}`),
+        tile('Hours used', String(byHour.size), `of ${new Date().getHours() + 1} so far`),
+        sessionsTile);
+    }
+    const byDay = new Map();
+    for (const [at, v] of rows) byDay.set(dayStart(at), (byDay.get(dayStart(at)) || 0) + v);
+    const [busiest, most] = [...byDay].sort((a, b) => b[1] - a[1])[0] || [0, 0];
+    const total = rows.reduce((n, [, v]) => n + v, 0);
+    return h('div', { class: 'kpis' },
+      tile('Per day used', tokens(Math.round(total / Math.max(1, byDay.size)))),
+      tile('Busiest day', tokens(most), busiest ? dayName(busiest, true) : ''),
+      tile('Days used', String(byDay.size), `of ${r.days}`),
+      sessionsTile);
+  }
+
+  // Columns: by the hour for today, by the day for 7 or 30 days. One hue; the busiest one carries its value.
+  function overTime(r, rows, rangeLabel) {
+    const today = r.range === 'today';
+    const points = [];
+    if (today) {
+      const now = new Date().getHours();
+      for (let hr = 0; hr < 24; hr++) points.push({ axis: hr % 3 === 0 ? String(hr).padStart(2, '0') : '', title: `${hourName(hr)}–${hourName((hr + 1) % 24)}`, v: 0, future: hr > now });
+      for (const [at, v] of rows) points[new Date(at).getHours()].v += v;
+    } else {
+      for (let i = 0; i < r.days; i++) {
+        const at = addDays(r.from, i);
+        const label = r.days <= 7 ? new Date(at).toLocaleDateString(undefined, { weekday: 'short' }) : (i % 5 === 0 || i === r.days - 1 ? dayName(at) : '');
+        points.push({ at, axis: label, title: dayName(at, true), v: 0 });
+      }
+      const index = new Map(points.map((p, i) => [p.at, i]));
+      for (const [at, v] of rows) {
+        const i = index.get(dayStart(at));
+        if (i !== undefined) points[i].v += v;
+      }
+    }
+    const max = Math.max(...points.map((p) => p.v));
+    const top = niceTop(max);
+    const busiest = points.findIndex((p) => p.v === max);
+    const title = today ? 'Today, hour by hour' : `Day by day, ${rangeLabel.toLowerCase()}`;
+    return h('section', { class: 'shelf chart-card', 'aria-labelledby': 'chart-h' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'chart-h' }, title)),
+      h('div', { class: 'chart' },
+        h('div', { class: 'plot' },
+          [0, 0.5, 1].map((f) => h('div', { class: 'gridline', style: { bottom: `${f * 100}%` } }, h('span', {}, f ? tokens(top * f) : '0'))),
+          h('div', { class: 'cols', style: { '--n': String(points.length) } }, points.map((p, i) => tip(h('div', { class: `col${p.future ? ' is-future' : ''}`, tabindex: '0', role: 'img',
+            'aria-label': `${p.title}: ${tokens(p.v)} tokens` },
+          p.v > 0 && h('i', { style: { height: `${(p.v / top) * 100}%` } }),
+          i === busiest && max > 0 && h('b', { class: 'cap', style: { bottom: `${(p.v / top) * 100}%` } }, tokens(p.v))), tokens(p.v), p.title)))),
+        h('div', { class: 'xaxis', style: { '--n': String(points.length) } }, points.map((p) => h('span', {}, p.axis)))),
+      numbers([today ? 'Hour' : 'Day', 'Tokens'], points.filter((p) => !p.future).map((p) => [p.title, tokens(p.v)])));
+  }
+
+  // The last 12 months as a calendar: a column per week, Monday at the top.
+  function calendar(r, rows) {
+    const byDay = new Map();
+    for (const [at, v] of rows) byDay.set(dayStart(at), (byDay.get(dayStart(at)) || 0) + v);
+    const start = addDays(r.from, -weekday(r.from));
+    const weeks = Math.ceil((Math.round((r.today - start) / DAY) + 1) / 7);
+    const level = levels([...byDay.values()]);
+    const cells = [];
+    const months = [];
+    for (let w = 0; w < weeks; w++) {
+      const first = addDays(start, w * 7);
+      const month = new Date(first).getMonth();
+      if (w === 0 || month !== new Date(addDays(first, -7)).getMonth()) months.push([w, new Date(first).toLocaleDateString(undefined, { month: 'short' })]);
+      for (let d = 0; d < 7; d++) {
+        const at = addDays(first, d);
+        if (at < r.from || at > r.today) { cells.push(h('span', { class: 'cell is-out', style: { 'grid-column': String(w + 1), 'grid-row': String(d + 1) } })); continue; }
+        const v = byDay.get(at) || 0;
+        cells.push(tip(h('span', { class: 'cell', 'data-level': String(level(v)), style: { 'grid-column': String(w + 1), 'grid-row': String(d + 1) } }), v ? `${tokens(v)} tokens` : 'No tokens', dayName(at, true)));
+      }
+    }
+    const perMonth = new Map();
+    for (const [at, v] of byDay) {
+      const key = new Date(at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      perMonth.set(key, (perMonth.get(key) || 0) + v);
+    }
+    return h('section', { class: 'shelf chart-card', 'aria-labelledby': 'cal-h' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'cal-h' }, 'Every day of the last 12 months'), scale()),
+      h('div', { class: 'cal-wrap' },
+        // A month's name needs about three weeks of room; a sliver of a month at the start goes without.
+        h('div', { class: 'cal-months', style: { '--weeks': String(weeks) } }, months.filter(([w], i) => !months[i + 1] || months[i + 1][0] - w >= 3)
+          .map(([w, name]) => h('span', { style: { 'grid-column': `${w + 1} / span 3` } }, name))),
+        h('div', { class: 'cal' },
+          h('div', { class: 'cal-days', 'aria-hidden': 'true' }, ['Mon', '', 'Wed', '', 'Fri', '', ''].map((d) => h('span', {}, d))),
+          h('div', { class: 'cal-grid', style: { '--weeks': String(weeks) }, role: 'img', 'aria-label': `Tokens on each day of the last 12 months; the table below has them by month` }, cells))),
+      numbers(['Month', 'Tokens'], [...perMonth].map(([name, v]) => [name, tokens(v)])));
+  }
+
+  // Less to more, the four steps of the heat maps.
+  const scale = () => h('span', { class: 'scale', 'aria-hidden': 'true' }, 'Less', [0, 1, 2, 3, 4].map((l) => h('span', { class: 'cell', 'data-level': String(l) })), 'More');
+
+  // When in the week the tokens were used: a row per weekday, a column per hour.
+  function weekHours(rows, rangeWords) {
+    const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
+    for (const [at, v] of rows) grid[weekday(at)][new Date(at).getHours()] += v;
+    const level = levels(grid.flat());
+    const blocks = [['Night', 0], ['Morning', 6], ['Afternoon', 12], ['Evening', 18]];
+    return h('section', { class: 'shelf chart-card', 'aria-labelledby': 'week-h' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'week-h' }, 'When you work'), scale()),
+      h('div', { class: 'week' },
+        h('div', { class: 'week-hours', 'aria-hidden': 'true' }, h('span'), Array.from({ length: 24 }, (_, hr) => h('span', {}, hr % 6 === 0 ? String(hr).padStart(2, '0') : ''))),
+        grid.map((row, d) => h('div', { class: 'week-row' },
+          h('span', { class: 'week-day' }, WEEKDAYS[d].slice(0, 3)),
+          row.map((v, hr) => tip(h('span', { class: 'cell', 'data-level': String(level(v)) }), v ? `${tokens(v)} tokens` : 'No tokens', `${WEEKDAYS[d]}s, ${hourName(hr)}–${hourName((hr + 1) % 24)}, in ${rangeWords}`))))),
+      numbers(['Day', ...blocks.map(([name, at]) => `${name} (${String(at).padStart(2, '0')}–${String(at + 6).padStart(2, '0')})`)],
+        grid.map((row, d) => [WEEKDAYS[d], ...blocks.map(([, at]) => tokens(row.slice(at, at + 6).reduce((n, v) => n + v, 0)))])));
+  }
+
+  // Every value of a chart, as a table, for reading without pointing at it.
+  const numbers = (head, rows) => h('details', { class: 'numbers' },
+    h('summary', {}, 'Show the numbers'),
+    h('div', { class: 'tracks-wrap' }, h('table', { class: 'tracks' },
+      h('thead', {}, h('tr', {}, head.map((t, i) => h('th', { scope: 'col', class: i ? 'right' : null }, t)))),
+      h('tbody', {}, rows.map((row) => h('tr', {}, row.map((v, i) => h('td', { class: i ? 'right' : null }, v))))))));
+
+  // A ranked list: a name, a bar and a figure per row, the bars on one baseline.
+  function meters(items, { cover: withCover = false, link = false } = {}) {
+    const max = Math.max(...items.map((x) => x.v), 1);
+    return h('ol', { class: 'meters' }, items.map((x, i) => {
+      const body = [
+        h('span', { class: 'meter-rank' }, String(i + 1)),
+        withCover && x.folder && cover(x.folder, 'xs'),
+        h('span', { class: 'meter-text' },
+          h('span', { class: 'meter-name' }, x.dot && dot(x.dot), h('span', {}, x.name)),
+          x.sub && h('span', { class: 'meter-sub' }, x.sub),
+          h('span', { class: 'meter-track', 'aria-hidden': 'true' }, h('i', { style: { width: `${Math.max(1, (x.v / max) * 100)}%` } }))),
+        h('span', { class: 'meter-value' }, tokens(x.v), x.share != null && h('small', {}, `${x.share}%`)),
+      ];
+      return h('li', {}, link && x.href ? h('a', { class: 'meter-row', href: x.href }, body) : h('div', { class: 'meter-row' }, body));
+    }));
+  }
+
+  const spentHere = () => (S.spent && S.spent.range === S.range ? S.spent.sessions.filter((x) => !S.account || x.account === S.account) : null);
+
+  function topProjects() {
+    const spent = spentHere();
+    const byFolder = new Map();
+    for (const x of spent || []) {
+      const e = entries.find((y) => y.account === x.account && y.sessionId === x.sessionId);
+      const folder = e ? e.folder : '?';
+      byFolder.set(folder, (byFolder.get(folder) || 0) + metricOf(x.tokens));
+    }
+    const items = [...byFolder].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([folder, v]) => ({ folder, name: folderName(folder), v, href: folder !== '?' ? projectHref(folder) : null }));
+    return h('section', { class: 'shelf', 'aria-labelledby': 'top-p' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'top-p' }, 'Top projects')),
+      !spent ? h('p', { class: 'hint' }, 'Reading…') : items.length ? meters(items, { cover: true, link: true }) : h('p', { class: 'hint' }, 'None.'),
+      spent && spent.length >= 50 && h('p', { class: 'hint' }, 'Counted from your 50 busiest sessions in this time.'));
+  }
+
+  function topSessions() {
+    const spent = spentHere();
+    const items = (spent || []).map((x) => {
+      const e = entries.find((y) => y.account === x.account && y.sessionId === x.sessionId);
+      return { folder: e ? e.folder : '?', name: e ? e.name : x.title, sub: `${e ? folderName(e.folder) : 'No folder'} · ${x.account}`, v: metricOf(x.tokens), href: e ? sessionHref(e.key) : null };
+    }).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+    return h('section', { class: 'shelf', 'aria-labelledby': 'top-s' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'top-s' }, 'Top sessions')),
+      !spent ? h('p', { class: 'hint' }, 'Reading…') : items.length ? meters(items, { cover: true, link: true }) : h('p', { class: 'hint' }, 'None.'));
+  }
+
+  function byAccount(rows) {
+    const per = new Map();
+    for (const [, v, name] of rows) per.set(name, (per.get(name) || 0) + v);
+    if (per.size < 2) return null;
+    const total = [...per.values()].reduce((n, v) => n + v, 0);
+    const items = [...per].sort((a, b) => b[1] - a[1]).map(([name, v]) => ({ name, dot: name, v, share: Math.round((v / total) * 100) }));
+    return h('section', { class: 'shelf', 'aria-labelledby': 'by-a' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'by-a' }, 'By account')), meters(items));
+  }
+
+  // "claude-opus-5-5" as "Opus 5.5"; other tools' names as they are.
+  function modelName(id) {
+    const m = String(id).match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/);
+    return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id;
+  }
+
+  // Models are kept as totals, not by the day, so this one is for all time.
+  function byModel() {
+    const per = new Map();
+    for (const [name, data] of Object.entries(S.usage.accounts || {})) {
+      if (S.account && name !== S.account) continue;
+      for (const [model, row] of Object.entries(data.models || {})) per.set(modelName(model), (per.get(modelName(model)) || 0) + metricOf(row));
+    }
+    const sorted = [...per].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (!sorted.length) return null;
+    const total = sorted.reduce((n, [, v]) => n + v, 0);
+    const shown = sorted.slice(0, 6);
+    const rest = sorted.slice(6).reduce((n, [, v]) => n + v, 0);
+    if (rest) shown.push(['Other', rest]);
+    return h('section', { class: 'shelf', 'aria-labelledby': 'by-m' },
+      h('div', { class: 'shelf-head' }, h('h2', { id: 'by-m' }, 'By model'), h('span', { class: 'hint' }, 'All time: models are counted in totals, not by the day')),
+      meters(shown.map(([name, v]) => ({ name, v, share: Math.round((v / total) * 100) }))));
+  }
+
   // -------------------------------------------------------------------- queue
 
   function queueItem(e, isCurrent) {
@@ -797,7 +1151,7 @@
         round('list-music', S.queue ? 'Hide the queue' : 'Queue', () => toggleQueue(), { class: S.queue ? 'is-on' : '', fk: 'bar-queue', pressed: String(S.queue) }),
         e.command && round('copy', 'Copy resume command', () => copy(e.command), { fk: 'bar-copy' }),
         editor && e.cwd && round('square-code', `Open in ${editor.name}`, () => openInEditor(e), { fk: 'bar-editor' }),
-        usage && usage.today > 0 && h('span', { class: 'meter', title: usage.usual ? `Today: ${tokens(usage.today)} tokens. A usual day lately: ${tokens(usage.usual)}.` : `Today: ${tokens(usage.today)} tokens.` },
+        usage && usage.today > 0 && h('a', { class: 'meter', href: '#/usage', 'data-fk': 'bar-meter', title: usage.usual ? `Today: ${tokens(usage.today)} tokens. A usual day lately: ${tokens(usage.usual)}.` : `Today: ${tokens(usage.today)} tokens.` },
           icon('zap'),
           h('span', { class: 'meter-bar', role: 'img', 'aria-label': `${tokens(usage.today)} tokens today${usage.usual ? `, ${Math.round(usage.share * 100)}% of a usual day` : ''}` },
             h('i', { style: { width: `${Math.round(usage.share * 100)}%` } })),
@@ -973,6 +1327,7 @@
     if (S.stopped) return;
     try {
       S.usage = { ...(await api('/api/usage')), at: Date.now() };
+      if (S.route.view === 'usage') loadSpent();
       render();
     } catch { /* the meter waits for the next try */ }
   }
@@ -994,6 +1349,7 @@
     S.renaming = null;
     if (S.route.view !== 'session') before = location.hash || '#/';
     if (S.route.view === 'project') S.filter = 'all';
+    if (S.route.view === 'usage') loadSpent();
     if (S.route.view === 'session') {
       const e = entries.find((x) => x.key === S.route.key);
       if (e) pick(e);
