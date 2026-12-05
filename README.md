@@ -114,8 +114,8 @@ Your Claude sessions keep running either way.
 
 ## The page
 
-The page has two layouts, picked in **Settings › Appearance › Layout**; it opens in the one
-you used last. Both show the same sessions and accounts; alerts are in the classic layout
+The page has four layouts, picked in **Settings › Appearance › Layout**; it opens in the one
+you used last. All show the same sessions and accounts; alerts are in the classic layout
 and token usage in the Finder layout.
 
 ### Classic layout
@@ -190,6 +190,38 @@ Appearance › Layout; the page then opens on it (`/simple`).
   prompts.
 
 The templates, theme and primary colour from Settings apply here as on the other layouts.
+
+### Player layout
+
+The same sessions laid out like a music app: project folders as playlists, sessions as
+tracks, and what needs you as the queue. Pick it in Settings › Appearance › Layout; the
+page then opens on it (`/player`). It has a dark look and a light one, following Settings
+› Appearance › Theme.
+
+- **Your projects**, on the left: each folder with a cover made from its name, a badge
+  when sessions in it need you and moving bars while one is working. Account chips show
+  one account's projects. The library icon folds the list down to covers.
+- **Home**: what needs you and what is working, the eight projects used most lately,
+  **Live now** (open sessions, needing you first), **Jump back in** (saved conversations)
+  and **Teams working**.
+- **A project** opens like an album: its folder, accounts and tokens, a big play button
+  that opens what needs you there (or resumes the latest), and its sessions as a track
+  list with each one's first prompt, account, last activity, prompts and tokens. **Worth
+  a look** marks sessions the loop check flagged. Pointing at a session shows play
+  (**Open** for a running one, **Resume** for a saved one) and **⋯**: Show prompts,
+  Rename, Pin, Copy command, Team, Open in your editor and Close.
+- **Now playing**: a session's first prompt and its last three, shown large like lyrics,
+  with its actions, resume command, artifacts and loop check.
+- **The bar** at the bottom always shows one session: the one you picked last, or else
+  the one that has waited longest for you. Play opens or resumes it, ⏮ and ⏭ step
+  through the queue, and the meter shows today's tokens against a usual day.
+- **The queue** (the list icon in the bar) shows what needs you, what is working, then
+  the latest from the same project.
+- **Search** (`/` to start, Esc to clear) finds projects and sessions by folder, name and
+  prompts. ⌘[ and ⌘] go back and forward. **Usage** and **Teams** open in the Finder
+  layout.
+
+The templates and primary colour from Settings apply here as on the other layouts.
 
 ### Every layout
 

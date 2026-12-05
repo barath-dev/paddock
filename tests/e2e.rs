@@ -1029,6 +1029,13 @@ fn server_guards_and_disconnect() {
     }
     assert!(m.get("/simple", None, None).1.contains("/simple.js"), "the Simple page loads its script");
     assert_eq!(m.get("/simple", None, Some("evil.example")).0, 403, "wrong host for the Simple page");
+    // So is the Player layout.
+    for page in ["/player", "/player.js", "/player.css"] {
+        assert_eq!(m.get(page, None, None).0, 200, "{page}");
+    }
+    let player = m.get("/player", None, None).1;
+    assert!(player.contains("/player.js") && player.contains("/settings.js"), "the Player page loads its script and Settings");
+    assert_eq!(m.get("/player", None, Some("evil.example")).0, 403, "wrong host for the Player page");
     assert_eq!(m.post("/api/refresh", &token, "Content-Type: application/json\r\nOrigin: http://evil.example\r\n", "{}").0, 403);
     assert_eq!(m.post("/api/refresh", &token, "Content-Type: text/plain\r\n", "{}").0, 415);
     assert_eq!(m.post("/api/refresh", &token, "Content-Type: application/json\r\n", "{}").0, 200);

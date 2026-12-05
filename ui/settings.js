@@ -8,7 +8,7 @@
 // it in settings.css (one for light, one for dark).
 (() => {
   const TEMPLATES = [
-    { id: '', name: 'Each view’s own', note: 'Classic looks classic, Finder and Simple look like a Mac.' },
+    { id: '', name: 'Each view’s own', note: 'Classic looks classic, Finder and Simple look like a Mac, Player like a music app.' },
     { id: 'mac', name: 'Mac', note: 'System font, soft greys, rounded corners.',
       light: ['#f2f2f4', '#ffffff', '#1d1d1f', '#6b6b70', '#0a6cdc'], dark: ['#1c1c1e', '#242426', '#e8e8ea', '#a1a1a6', '#2f8cff'] },
     { id: 'classic', name: 'Classic', note: 'The original look: cool blue-greys.',
@@ -18,6 +18,11 @@
     { id: 'paper', name: 'Paper', note: 'Warm off-white, like a notebook.',
       light: ['#f3efe6', '#fffdf8', '#2b2620', '#6b6255', '#b0502a'], dark: ['#1a1815', '#24211d', '#ece6dc', '#a89e8f', '#e08a63'] },
   ];
+  // The Player layout's own look, for its preview under "Each view's own".
+  const PLAYER_LOOK = { light: ['#e6e6ea', '#ffffff', '#141416', '#6e6e75', '#15803d'], dark: ['#000000', '#121214', '#f4f4f5', '#8b8b92', '#2fd36f'] };
+  // Which layout a page is, by its address.
+  const LAYOUTS = { '/': 'classic', '/simple': 'simple', '/player': 'player' };
+  const layoutOf = () => LAYOUTS[location.pathname] || 'finder';
   // Each reads at 4.5:1 or more on white; dark mode uses a lighter mix of it.
   const ACCENTS = [
     ['Blue', '#0070eb'], ['Purple', '#9a4fc9'], ['Pink', '#ca3e6f'], ['Red', '#d73537'],
@@ -190,18 +195,18 @@
     const radio = (name, value, current, label, onchange, glyph) => h('label', { class: 'st-choice' },
       h('input', { type: 'radio', name, value, 'data-fk': `${name}:${value}`, checked: value === current, onchange }), glyph && icon(glyph), h('span', {}, label));
     // Which page shows the sessions. Picking the other one goes there, and Settings opens again on it.
-    const layout = location.pathname === '/' ? 'classic' : location.pathname === '/simple' ? 'simple' : 'finder';
+    const layout = layoutOf();
     const switchTo = (value) => {
       store('cc-view', value);
       if (value === layout) return;
       try { sessionStorage.setItem('cc-settings-reopen', 'appearance'); } catch { /* it just doesn't reopen */ }
-      location.replace({ finder: '/finder', simple: '/simple' }[value] || '/');
+      location.replace({ finder: '/finder', simple: '/simple', player: '/player' }[value] || '/');
     };
 
     // A small picture of each template, in the current light or dark.
     const preview = (t) => {
       // "Each view's own" shows the look of the view this is open in.
-      const own = TEMPLATES[location.pathname === '/' ? 2 : 1];
+      const own = layout === 'player' ? PLAYER_LOOK : TEMPLATES[layout === 'classic' ? 2 : 1];
       const [ground, surface, ink, muted, accentColor] = (t.id ? t : own)[dark ? 'dark' : 'light'];
       return h('span', { class: 'st-mini', style: { background: ground, 'border-color': muted } },
         h('span', { class: 'st-mini-side', style: { background: ground } },
@@ -216,7 +221,8 @@
         h('div', { class: 'st-choices', role: 'radiogroup', 'aria-label': 'Layout' },
           radio('st-layout', 'classic', layout, 'Classic: one list, with details beside it', () => switchTo('classic'), 'rows-3'),
           radio('st-layout', 'finder', layout, 'Finder: folders you open, like a Mac', () => switchTo('finder'), 'folder-open'),
-          radio('st-layout', 'simple', layout, 'Simple: a card for each project', () => switchTo('simple'), 'layout-grid')),
+          radio('st-layout', 'simple', layout, 'Simple: a card for each project', () => switchTo('simple'), 'layout-grid'),
+          radio('st-layout', 'player', layout, 'Player: projects as playlists, like a music app', () => switchTo('player'), 'circle-play')),
         h('p', { class: 'st-hint' }, 'The page opens in this layout from now on.')),
       h('section', { class: 'st-group' },
         h('h4', {}, 'Theme'),
@@ -664,7 +670,7 @@
       `Claude Code: ${diag.claudeCode || 'unknown'}`,
       `Accounts: ${diag.accounts ?? 'unknown'}`,
       `Auto-update: ${diag.autoUpdate ? 'on' : 'off'}`,
-      `Layout: ${location.pathname === '/' ? 'Classic' : 'Finder'}`,
+      `Layout: ${{ classic: 'Classic', finder: 'Finder', simple: 'Simple', player: 'Player' }[layoutOf()]}`,
       `Browser: ${browserName()}`,
       ...(include.checked && recent.length ? ['', 'Recent errors:', ...recent.slice(0, 5).map((e) => `- ${e}`)] : []),
     ].join('\n');

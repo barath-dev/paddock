@@ -54,6 +54,7 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `ui/app.js` | The Classic layout (`/`) |
 | `ui/concept.js` | The Finder layout (`/finder`), including the Usage view |
 | `ui/simple.js` | The Simple layout (`/simple`) |
+| `ui/player.js` | The Player layout (`/player`) |
 | `ui/sky.js` | The 3D usage model, drawn on a canvas |
 | `ui/settings.js` | The Settings window, shared by every layout |
 | `tests/e2e.rs` | End-to-end tests; `tests/support/fake_claude.rs` stands in for `claude` |

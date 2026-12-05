@@ -64,6 +64,10 @@ const UI: &[(&str, &str, &[u8])] = &[
     ("/simple", "text/html; charset=utf-8", include_bytes!("../ui/simple.html")),
     ("/simple.js", "text/javascript; charset=utf-8", include_bytes!("../ui/simple.js")),
     ("/simple.css", "text/css; charset=utf-8", include_bytes!("../ui/simple.css")),
+    // The Player view: projects as playlists, like a music app.
+    ("/player", "text/html; charset=utf-8", include_bytes!("../ui/player.html")),
+    ("/player.js", "text/javascript; charset=utf-8", include_bytes!("../ui/player.js")),
+    ("/player.css", "text/css; charset=utf-8", include_bytes!("../ui/player.css")),
     ("/team", "text/html; charset=utf-8", include_bytes!("../ui/team.html")),
     ("/team.js", "text/javascript; charset=utf-8", include_bytes!("../ui/team.js")),
     ("/team.css", "text/css; charset=utf-8", include_bytes!("../ui/team.css")),
@@ -700,6 +704,7 @@ fn static_file(path: &str) -> Option<(&'static str, Vec<u8>)> {
             "/finder" | "/concept" => "concept.html",
             "/team" => "team.html",
             "/simple" => "simple.html",
+            "/player" => "player.html",
             _ => &path[1..],
         };
         if let Ok(bytes) = fs::read(PathBuf::from(dir).join(name)) {
