@@ -72,6 +72,8 @@
   const icon = (name) => window.ccIcon(name);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const eq = () => h('span', { class: 'eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+  // How many sessions need you, as a number in amber; the words are there for screen readers.
+  const needsBadge = (n) => h('span', { class: 'badge', title: `${n} need${n === 1 ? 's' : ''} you` }, String(n), h('span', { class: 'sr' }, ` need${n === 1 ? 's' : ''} you`));
   const round = (name, label, onclick, extra = {}) => h('button', { type: 'button', class: `round${extra.class ? ` ${extra.class}` : ''}`, 'aria-label': label, title: extra.title || label, onclick, 'data-fk': extra.fk, 'aria-pressed': extra.pressed }, icon(name));
 
   function toast(message, kind = 'ok') {
@@ -666,7 +668,7 @@
         h('span', { class: 'lib-text' },
           h('span', { class: 'lib-name' }, p.name),
           h('span', { class: 'lib-sub' }, p.pinned && icon('pin'), [plural(p.sessions.length, 'session'), !p.needs && !p.working && (p.open ? `${p.open} open` : ago(p.at))].filter(Boolean).join(' · '))),
-        p.needs ? h('span', { class: 'badge', title: 'Needs you' }, String(p.needs)) : p.working ? eq() : null))))
+        p.needs ? needsBadge(p.needs) : p.working ? eq() : null))))
         : h('p', { class: 'lib-empty' }, S.history ? 'No projects yet.' : 'Reading your sessions…'));
   }
 
@@ -733,7 +735,7 @@
       h('div', { class: 'tiles' }, list.slice(0, TILES).map((p) => h('a', { class: 'tile', href: projectHref(p.id), title: p.path, 'data-fk': `tile:${p.id}` },
         cover(p.id, 'tile', p.working > 0),
         h('span', { class: 'tile-name' }, p.name),
-        p.needs ? h('span', { class: 'badge' }, `${p.needs} need${p.needs === 1 ? 's' : ''} you`) : p.working ? eq() : null))),
+        p.needs ? needsBadge(p.needs) : p.working ? eq() : null))),
       live.length > 0 && shelf('Live now', live, S.queue ? null : ['Show queue', () => toggleQueue(true)]),
       saved.length > 0 && shelf('Jump back in', saved),
       teams.length > 0 && h('section', { class: 'shelf', 'aria-labelledby': 'teams-h' },
