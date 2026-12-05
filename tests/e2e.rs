@@ -768,6 +768,21 @@ fn open_in_editor() {
 }
 
 #[test]
+fn page_folder_relative_to_where_it_started() {
+    let m = Machine::new("ui-dir", 47822);
+    // Started from a checkout with PADDOCK_UI_DIR=ui, as CONTRIBUTING says: the server, which
+    // runs from the home folder, still serves the page from the checkout's ui folder.
+    let checkout = m.root.join("checkout");
+    fs::create_dir_all(checkout.join("ui")).unwrap();
+    fs::write(checkout.join("ui").join("player.html"), "<!doctype html><title>from the checkout</title>").unwrap();
+    let started = m.command(&["--no-open"]).current_dir(&checkout).env("PADDOCK_UI_DIR", "ui").stdin(Stdio::null()).output().unwrap();
+    assert!(started.status.success(), "{}", text(&started));
+    let (status, body) = m.get("/player", None, None);
+    assert_eq!(status, 200);
+    assert!(body.contains("from the checkout"), "the page came from the folder named: {body}");
+}
+
+#[test]
 fn project_logo() {
     let mut m = Machine::new("logo", 47821);
     // A project under the home folder with a logo, one whose "logo" is not an image, and a

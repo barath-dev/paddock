@@ -947,6 +947,13 @@ pub fn start_detached(exe: &Path) -> Result<()> {
     let log = fs::OpenOptions::new().create(true).append(true).open(log_file())?;
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("serve").current_dir(crate::util::home()).stdin(std::process::Stdio::null()).stdout(log.try_clone()?).stderr(log);
+    // The server runs from the home folder, so a page folder named relative to where this
+    // was started (PADDOCK_UI_DIR=ui, as CONTRIBUTING says) is passed on in full.
+    if let Some(dir) = setting("UI_DIR").map(PathBuf::from).filter(|dir| dir.is_relative()) {
+        if let Ok(here) = std::env::current_dir() {
+            cmd.env("PADDOCK_UI_DIR", here.join(dir));
+        }
+    }
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().to_uppercase().starts_with("CLAUDE") {
             cmd.env_remove(key);
