@@ -775,11 +775,20 @@ fn page_folder_relative_to_where_it_started() {
     let checkout = m.root.join("checkout");
     fs::create_dir_all(checkout.join("ui")).unwrap();
     fs::write(checkout.join("ui").join("player.html"), "<!doctype html><title>from the checkout</title>").unwrap();
-    let started = m.command(&["--no-open"]).current_dir(&checkout).env("PADDOCK_UI_DIR", "ui").stdin(Stdio::null()).output().unwrap();
+    // Its state folder is named the same way (PADDOCK_HOME=state, inside the checkout).
+    let state = checkout.join("state");
+    let started = m.command(&["--no-open"]).current_dir(&checkout).env("PADDOCK_UI_DIR", "ui").env("PADDOCK_HOME", "state").stdin(Stdio::null()).output().unwrap();
     assert!(started.status.success(), "{}", text(&started));
     let (status, body) = m.get("/player", None, None);
     assert_eq!(status, 200);
     assert!(body.contains("from the checkout"), "the page came from the folder named: {body}");
+    // The server keeps its token where the command looks for it, not under the home folder.
+    let token = fs::read_to_string(state.join("ui-token")).unwrap();
+    let (status, _) = m.get("/api/state", Some(token.trim()), None);
+    assert_eq!(status, 200, "the token the server checks is the one in the state folder");
+    assert!(!m.home.join("state").exists(), "nothing was made under the home folder");
+    let stopped = m.command(&["stop"]).current_dir(&checkout).env("PADDOCK_HOME", "state").output().unwrap();
+    assert!(stopped.status.success(), "{}", text(&stopped));
 }
 
 #[test]
