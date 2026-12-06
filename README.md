@@ -92,6 +92,25 @@ release notes. It shows once per update; **Got it** or Esc closes it.
   the request for the latest release.
 - Versions before 2.6.0 cannot update themselves: run the install line once more.
 
+## Connecting GitHub
+
+**Settings › Accounts › GitHub** connects your GitHub account, so your Wrapped can show
+your public GitHub year next to your Claude Code one, and a leaderboard can show your name.
+
+- **Connect GitHub…** shows a code. **Copy code and open GitHub** copies it and opens
+  github.com, where you paste it and approve Paddock. The page connects by itself.
+- Paddock's GitHub App asks for **no permissions**. It sees only what anyone can see on
+  your profile: your contribution calendar, your public repositories, your name. It cannot
+  see private repositories or change anything.
+- The sign-in is kept in `github.json` in Paddock's folder, readable only by you, and is
+  never sent to the page. It lasts eight hours and Paddock renews it. The figures it reads
+  (numbers and languages, no repository names) are kept in `github-stats.json` and read
+  again once a day.
+- **Disconnect…** forgets both. To take Paddock's access back on GitHub too, remove it from
+  [your authorized apps](https://github.com/settings/apps/authorizations).
+- Nothing is sent to GitHub until you connect, and nothing about your sessions is sent at
+  all: Paddock only reads from GitHub. It uses the system's `curl`.
+
 ## Reporting problems
 
 **Settings › General › Report a problem** (or the **Report** button on any error message,
@@ -114,8 +133,8 @@ Your Claude sessions keep running either way.
 
 ## The page
 
-The page has two layouts, picked in **Settings › Appearance › Layout**; it opens in the one
-you used last. Both show the same sessions and accounts; alerts are in the classic layout
+The page has four layouts, picked in **Settings › Appearance › Layout**; it opens in the one
+you used last. All show the same sessions and accounts; alerts are in the classic layout
 and token usage in the Finder layout.
 
 ### Classic layout
@@ -191,6 +210,47 @@ Appearance › Layout; the page then opens on it (`/simple`).
 
 The templates, theme and primary colour from Settings apply here as on the other layouts.
 
+### Player layout
+
+The same sessions laid out like a music app: project folders as playlists, sessions as
+tracks, and what needs you as the queue. Pick it in Settings › Appearance › Layout; the
+page then opens on it (`/player`). It has a dark look and a light one, following Settings
+› Appearance › Theme.
+
+- **Your projects**, on the left: each folder with a cover, a badge when sessions in it
+  need you and moving bars while one is working. A cover is the project's own logo when
+  its folder keeps one where projects usually do (`logo.svg`, `assets/icon.png`,
+  `public/favicon.svg` and the like; only read, and only images), and otherwise art made
+  from its name, the same every time. A working project's cover moves. Account chips show
+  one account's projects. The library icon folds the list down to covers.
+- **Home**: what needs you and what is working, the eight projects used most lately,
+  **Live now** (open sessions, needing you first), **Jump back in** (saved conversations)
+  and **Teams working**.
+- **A project** opens like an album: its folder, accounts and tokens, a big play button
+  that opens what needs you there (or resumes the latest), and its sessions as a track
+  list with each one's first prompt, account, last activity, prompts and tokens. **Worth
+  a look** marks sessions the loop check flagged. Pointing at a session shows play
+  (**Open** for a running one, **Resume** for a saved one) and **⋯**: Show prompts,
+  Rename, Pin, Copy command, Team, Open in your editor and Close.
+- **Now playing**: a session's first prompt and its last three, shown large like lyrics,
+  with its actions, resume command, artifacts and loop check.
+- **The bar** at the bottom always shows one session: the one you picked last, or else
+  the one that has waited longest for you. Play opens or resumes it, ⏮ and ⏭ step
+  through the queue, and the meter shows today's tokens against a usual day.
+- **The queue** (the list icon in the bar) shows what needs you, what is working, then
+  the latest from the same project.
+- **Usage** (in the menu, or from today's tokens on Home and in the bar): the tokens used
+  today or in the last 7 days, 30 days or 12 months, against the same time before; all
+  tokens, without cache reads, or output only (the same choice as the Finder layout's
+  Usage). Below it: the busiest day, the days used and the sessions, a column for each day
+  (or hour, for today) or a calendar of the year, when in the week you work, your top
+  projects and sessions, and the tokens by account and, for all time, by model. Point at a
+  column or a day for its tokens; **Show the numbers** lists them as a table.
+- **Search** (`/` to start, Esc to clear) finds projects and sessions by folder, name and
+  prompts. ⌘[ and ⌘] go back and forward. **Teams** opens in the Finder layout.
+
+The templates and primary colour from Settings apply here as on the other layouts.
+
 ### Every layout
 
 - **Rename** a session with the pencil on its row, by double-clicking its name, or with
@@ -265,6 +325,8 @@ have a dashed outline. Working teams come first. It updates every few seconds, a
 - The one place it writes outside its own folder is a project's `.claude/agents`, when you
   add or change a team member. What the lead does is kept in `teams.json`.
 - Its own records are rewritten in place with the previous version kept as `<file>.bak`.
+- It talks to GitHub only to check for updates and, if you connect GitHub, to read your
+  public profile. It never sends your sessions, prompts or folders anywhere.
 
 The only files it removes are its own launchers: its pid file, a command link it created
 when you change the command name, and on Windows the `claude-<name>.cmd` or

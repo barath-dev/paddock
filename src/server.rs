@@ -20,7 +20,9 @@ use crate::accounts::{self, Account};
 use crate::tools::{self, AuthInfo, Tool};
 use crate::closing;
 use crate::editors;
+use crate::github;
 use crate::history::{self, Artifact, Tokens};
+use crate::logos;
 use crate::loops;
 use crate::os;
 use crate::pins::{self, Pins};
@@ -64,6 +66,10 @@ const UI: &[(&str, &str, &[u8])] = &[
     ("/simple", "text/html; charset=utf-8", include_bytes!("../ui/simple.html")),
     ("/simple.js", "text/javascript; charset=utf-8", include_bytes!("../ui/simple.js")),
     ("/simple.css", "text/css; charset=utf-8", include_bytes!("../ui/simple.css")),
+    // The Player view: projects as playlists, like a music app.
+    ("/player", "text/html; charset=utf-8", include_bytes!("../ui/player.html")),
+    ("/player.js", "text/javascript; charset=utf-8", include_bytes!("../ui/player.js")),
+    ("/player.css", "text/css; charset=utf-8", include_bytes!("../ui/player.css")),
     ("/team", "text/html; charset=utf-8", include_bytes!("../ui/team.html")),
     ("/team.js", "text/javascript; charset=utf-8", include_bytes!("../ui/team.js")),
     ("/team.css", "text/css; charset=utf-8", include_bytes!("../ui/team.css")),
@@ -497,6 +503,24 @@ impl App {
         Ok(json!({ "editor": editors::open(editor, &folder)? }))
     }
 
+    /// A project folder's own logo, if it keeps one: `?folder=<path, ~ for home>`.
+    fn project_icon(&self, query: &str) -> Result<Option<(&'static str, Vec<u8>)>> {
+        let Some(folder) = query_value(query, "folder") else {
+            return err("Missing 'folder'.");
+        };
+        // The page names folders as it shows them, with ~ for the home folder.
+        let folder = expand_tilde(&folder);
+        let listing = self.sessions(false)?;
+        let items = history::history_items()?;
+        // Only a folder a session ran in, so the page cannot use this to look around the disk.
+        let known = listing.0.iter().map(|s| s.cwd.as_str()).chain(items.iter().map(|i| i.cwd.as_str()));
+        let mut known = known.filter(|cwd| !cwd.is_empty());
+        if !folder.is_absolute() || !known.any(|cwd| Path::new(cwd) == folder) {
+            return err("No session ran in that folder.");
+        }
+        Ok(logos::find(&folder))
+    }
+
     /// Name a session, or with an empty title go back to Claude Code's own.
     fn rename(&self, account: &str, session_id: &str, title: &str) -> Result<Value> {
         let acc = accounts::get_account(account)?;
@@ -592,6 +616,14 @@ impl App {
                 Ok(update::status())
             }
             "/api/update/install" => self.update_now(),
+            // GitHub, with basic access: the sign-in waits in the background (see github.rs).
+            "/api/github/connect" => github::connect(),
+            "/api/github/disconnect" => github::disconnect(),
+            "/api/github/refresh" => {
+                // A failed fetch is shown in the status, not as a failed request.
+                let _ = github::refresh_stats();
+                Ok(github::status())
+            }
             "/api/loops/dismiss" => {
                 // "Not a loop" (or, with dismissed false, taking that back).
                 let (account, session_id) = (need("account")?, need("sessionId")?);
@@ -657,6 +689,27 @@ fn links(artifacts: &[Artifact]) -> Value {
 
 // ------------------------------------------------------------------- transport
 
+/// A query parameter's value, decoded from the page's encodeURIComponent.
+fn query_value(query: &str, name: &str) -> Option<String> {
+    let raw = query.split('&').find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))?.as_bytes();
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let escaped = (raw[i] == b'%').then(|| raw.get(i + 1..i + 3)).flatten();
+        match escaped.and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()) {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(raw[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 fn header(request: &Request, name: &str) -> String {
     request
         .headers()
@@ -678,7 +731,8 @@ fn respond(request: Request, status: u16, content_type: &str, body: Vec<u8>) {
         ("Cache-Control", "no-store"),
         ("X-Content-Type-Options", "nosniff"),
         ("Referrer-Policy", "no-referrer"),
-        ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'"),
+        // blob: for project logos, which the page reads with its key and shows itself.
+        ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"),
     ] {
         if let Ok(h) = Header::from_bytes(name.as_bytes(), value.as_bytes()) {
             response.add_header(h);
@@ -700,6 +754,7 @@ fn static_file(path: &str) -> Option<(&'static str, Vec<u8>)> {
             "/finder" | "/concept" => "concept.html",
             "/team" => "team.html",
             "/simple" => "simple.html",
+            "/player" => "player.html",
             _ => &path[1..],
         };
         if let Ok(bytes) = fs::read(PathBuf::from(dir).join(name)) {
@@ -734,6 +789,14 @@ fn handle(app: &App, mut request: Request) {
     // Any authorised request means a page (or the command line) is using the server.
     app.last_seen.store(now_ms(), Ordering::SeqCst);
 
+    // A project's logo is an image, not JSON.
+    if is_get && path == "/api/project/icon" {
+        return match app.project_icon(&query) {
+            Ok(Some((content_type, bytes))) => respond(request, 200, content_type, bytes),
+            Ok(None) => respond_json(request, 404, &json!({ "error": "No logo in that folder." })),
+            Err(e) => respond_json(request, 400, &json!({ "error": e.0 })),
+        };
+    }
     let result = if is_get {
         match path.as_str() {
             // "cc-sessions" stays its name here: a 2.7 command that has just updated the
@@ -746,6 +809,7 @@ fn handle(app: &App, mut request: Request) {
             "/api/team" => app.team(&query),
             "/api/teams" => app.teams(),
             "/api/diagnostics" => Ok(report::diagnostics()),
+            "/api/github" => Ok(github::status()),
             "/api/editors" => Ok(json!({ "editors": editors::installed().iter().map(|e| json!({ "id": e.id, "name": e.name })).collect::<Vec<_>>() })),
             _ => return respond_json(request, 404, &json!({ "error": "Not found." })),
         }
@@ -893,6 +957,16 @@ pub fn start_detached(exe: &Path) -> Result<()> {
     let log = fs::OpenOptions::new().create(true).append(true).open(log_file())?;
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("serve").current_dir(crate::util::home()).stdin(std::process::Stdio::null()).stdout(log.try_clone()?).stderr(log);
+    // The server runs from the home folder, so a folder named relative to where this was
+    // started (PADDOCK_HOME=target/dev-home, PADDOCK_UI_DIR=ui, as CONTRIBUTING says) is
+    // passed on in full: otherwise the server would keep its token and pid under ~ instead.
+    for key in ["HOME", "UI_DIR"] {
+        if let Some(dir) = setting(key).map(PathBuf::from).filter(|dir| dir.is_relative()) {
+            if let Ok(here) = std::env::current_dir() {
+                cmd.env(format!("PADDOCK_{key}"), here.join(dir));
+            }
+        }
+    }
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().to_uppercase().starts_with("CLAUDE") {
             cmd.env_remove(key);

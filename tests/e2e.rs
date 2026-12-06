@@ -170,6 +170,7 @@ impl Machine {
             .env("FAKE_CLAUDE_LOG", self.root.join("claude-calls.log"))
             // Never ask GitHub from a test: a port nothing listens on fails at once.
             .env("PADDOCK_UPDATE_BASE", "http://127.0.0.1:9")
+            .env("PADDOCK_GITHUB_BASE", "http://127.0.0.1:9")
             .current_dir(&self.home);
         cmd
     }
@@ -767,6 +768,68 @@ fn open_in_editor() {
     assert_eq!(open(json!({ "account": "work", "sessionId": session_id })).0, 400, "the editor is required");
 }
 
+#[test]
+fn page_folder_relative_to_where_it_started() {
+    let m = Machine::new("ui-dir", 47822);
+    // Started from a checkout with PADDOCK_UI_DIR=ui, as CONTRIBUTING says: the server, which
+    // runs from the home folder, still serves the page from the checkout's ui folder.
+    let checkout = m.root.join("checkout");
+    fs::create_dir_all(checkout.join("ui")).unwrap();
+    fs::write(checkout.join("ui").join("player.html"), "<!doctype html><title>from the checkout</title>").unwrap();
+    // Its state folder is named the same way (PADDOCK_HOME=state, inside the checkout).
+    let state = checkout.join("state");
+    let started = m.command(&["--no-open"]).current_dir(&checkout).env("PADDOCK_UI_DIR", "ui").env("PADDOCK_HOME", "state").stdin(Stdio::null()).output().unwrap();
+    assert!(started.status.success(), "{}", text(&started));
+    let (status, body) = m.get("/player", None, None);
+    assert_eq!(status, 200);
+    assert!(body.contains("from the checkout"), "the page came from the folder named: {body}");
+    // The server keeps its token where the command looks for it, not under the home folder.
+    let token = fs::read_to_string(state.join("ui-token")).unwrap();
+    let (status, _) = m.get("/api/state", Some(token.trim()), None);
+    assert_eq!(status, 200, "the token the server checks is the one in the state folder");
+    assert!(!m.home.join("state").exists(), "nothing was made under the home folder");
+    let stopped = m.command(&["stop"]).current_dir(&checkout).env("PADDOCK_HOME", "state").output().unwrap();
+    assert!(stopped.status.success(), "{}", text(&stopped));
+}
+
+#[test]
+fn project_logo() {
+    let mut m = Machine::new("logo", 47821);
+    // A project under the home folder with a logo, one whose "logo" is not an image, and a
+    // folder no session ran in.
+    let site = m.home.join("work").join("my site");
+    fs::create_dir_all(site.join("public")).unwrap();
+    fs::write(site.join("public").join("favicon.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"/>"#).unwrap();
+    let plain = m.root.join("code").join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    fs::write(plain.join("logo.png"), "not an image").unwrap();
+    let elsewhere = m.root.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("logo.svg"), "<svg/>").unwrap();
+    for (dir, folder, id) in [("-home-work-my-site", &site, "aaaa0009-3333-4444-5555-666677778888"), ("-code-plain", &plain, "aaaa0010-3333-4444-5555-666677778888")] {
+        let project = m.account("work").join("projects").join(dir);
+        fs::create_dir_all(&project).unwrap();
+        let line = json!({ "type": "user", "cwd": folder, "timestamp": "2026-11-10T06:20:00.000Z", "message": { "role": "user", "content": "hello" } });
+        fs::write(project.join(format!("{id}.jsonl")), line.to_string()).unwrap();
+    }
+    m.seal();
+
+    assert!(m.run(&["--no-open"]).status.success());
+    let token = m.token();
+    let icon = |folder: &str| m.get(&format!("/api/project/icon?folder={folder}"), Some(&token), None);
+    // The page names the folder with a ~ and encodes it as a URL does.
+    let (status, body) = icon("~%2Fwork%2Fmy%20site");
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("<svg"), "the logo itself: {body}");
+    let plain_folder: String = plain.to_string_lossy().bytes().map(|b| format!("%{b:02X}")).collect();
+    assert_eq!(icon(&plain_folder).0, 404, "a file named like a logo that is not an image");
+    let elsewhere_folder: String = elsewhere.to_string_lossy().bytes().map(|b| format!("%{b:02X}")).collect();
+    assert_eq!(icon(&elsewhere_folder).0, 400, "a folder no session ran in");
+    assert_eq!(icon("work").0, 400, "a relative folder");
+    assert_eq!(m.get("/api/project/icon", Some(&token), None).0, 400, "no folder");
+    assert_eq!(m.get("/api/project/icon?folder=~%2Fwork%2Fmy%20site", None, None).0, 401, "the key is needed");
+}
+
 /// A transcript of `replies` replies in /code/app, with Claude's tool calls and their results.
 /// `round(n)` gives each reply's tool call, as (tool, input, result text, is it an error).
 fn work_transcript(project: &Path, session_id: &str, first: &str, prompts: &[(usize, &str)], replies: usize, round: impl Fn(usize) -> (&'static str, Value, String, bool)) {
@@ -1029,6 +1092,13 @@ fn server_guards_and_disconnect() {
     }
     assert!(m.get("/simple", None, None).1.contains("/simple.js"), "the Simple page loads its script");
     assert_eq!(m.get("/simple", None, Some("evil.example")).0, 403, "wrong host for the Simple page");
+    // So is the Player layout.
+    for page in ["/player", "/player.js", "/player.css"] {
+        assert_eq!(m.get(page, None, None).0, 200, "{page}");
+    }
+    let player = m.get("/player", None, None).1;
+    assert!(player.contains("/player.js") && player.contains("/settings.js"), "the Player page loads its script and Settings");
+    assert_eq!(m.get("/player", None, Some("evil.example")).0, 403, "wrong host for the Player page");
     assert_eq!(m.post("/api/refresh", &token, "Content-Type: application/json\r\nOrigin: http://evil.example\r\n", "{}").0, 403);
     assert_eq!(m.post("/api/refresh", &token, "Content-Type: text/plain\r\n", "{}").0, 415);
     assert_eq!(m.post("/api/refresh", &token, "Content-Type: application/json\r\n", "{}").0, 200);
@@ -1185,4 +1255,154 @@ fn an_install_from_before_the_rename_moves_over() {
     let again = run(&["account", "list"]);
     assert!(again.status.success() && text(&again).contains("default"), "{}", text(&again));
     assert!(new_state.join("accounts.json").exists());
+}
+
+/// What the stand-in GitHub was asked: the path, the Authorization header and the body.
+type Calls = Arc<Mutex<Vec<(String, String, String)>>>;
+
+/// A stand-in for github.com and its API: the device flow (the code, one "pending", then a
+/// key that is about to run out), renewing the key once, and GraphQL for the key it knows.
+fn github_server(port: u16, calls: Calls) -> String {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    thread::spawn(move || {
+        let mut polls = 0;
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut request = Vec::new();
+            let mut buf = [0u8; 4096];
+            let mut head_end = None;
+            loop {
+                if head_end.is_none() {
+                    head_end = request.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4);
+                }
+                if let Some(end) = head_end {
+                    let head = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+                    let length = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+                    if request.len() >= end + length {
+                        break;
+                    }
+                }
+                match stream.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => request.extend_from_slice(&buf[..n]),
+                }
+            }
+            let end = head_end.unwrap_or(request.len());
+            let head = String::from_utf8_lossy(&request[..end]).to_string();
+            let body = String::from_utf8_lossy(&request[end..]).to_string();
+            let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+            let auth = head.lines().find_map(|l| l.strip_prefix("Authorization: ")).unwrap_or("").to_string();
+            calls.lock().unwrap().push((path.clone(), auth.clone(), body.clone()));
+            let key = |token: &str, refresh: &str, seconds: i64| json!({ "access_token": token, "expires_in": seconds, "refresh_token": refresh, "refresh_token_expires_in": 15897600, "token_type": "bearer", "scope": "" });
+            let day = |date: &str, count: i64| json!({ "date": date, "contributionCount": count });
+            let (status, answer) = match path.as_str() {
+                "/login/device/code" if body.contains("client_id=Iv23") => ("200 OK", json!({ "device_code": "dev-1", "user_code": "WDJB-MJHT", "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 1 })),
+                "/login/oauth/access_token" if body.contains("grant_type=refresh_token") => match body.contains("refresh_token=ghr_one") {
+                    true => ("200 OK", key("ghu_two", "ghr_two", 28800)),
+                    false => ("200 OK", json!({ "error": "bad_refresh_token" })),
+                },
+                "/login/oauth/access_token" if body.contains("device_code=dev-1") => {
+                    polls += 1;
+                    match polls {
+                        1 => ("200 OK", json!({ "error": "authorization_pending" })),
+                        // Sixty seconds left: the next use renews it.
+                        _ => ("200 OK", key("ghu_one", "ghr_one", 60)),
+                    }
+                }
+                "/graphql" if auth == "Bearer ghu_one" || auth == "Bearer ghu_two" => match body.contains("contributionsCollection") {
+                    false => ("200 OK", json!({ "data": { "viewer": { "login": "octo-dev", "avatarUrl": "https://avatars.example/u/1" } } })),
+                    true => ("200 OK", json!({ "data": { "viewer": {
+                        "login": "octo-dev", "createdAt": "2021-03-04T10:00:00Z", "followers": { "totalCount": 25 },
+                        "thisYear": { "restrictedContributionsCount": 2143, "contributionCalendar": { "totalContributions": 2365, "weeks": [
+                            { "contributionDays": [day("2026-09-12", 4), day("2026-09-13", 86), day("2026-09-14", 0)] } ] } },
+                        "lastYear": { "contributionCalendar": { "totalContributions": 416 } },
+                        "repositories": { "nodes": [
+                            { "createdAt": "2026-02-01T00:00:00Z", "pushedAt": "2026-11-01T00:00:00Z", "stargazerCount": 12, "primaryLanguage": { "name": "TypeScript" } },
+                            { "createdAt": "2024-02-01T00:00:00Z", "pushedAt": "2026-10-01T00:00:00Z", "stargazerCount": 3, "primaryLanguage": { "name": "Rust" } } ] },
+                    } } })),
+                },
+                "/graphql" => ("401 Unauthorized", json!({ "message": "Bad credentials" })),
+                _ => ("404 Not Found", json!({ "message": "Not Found" })),
+            };
+            let answer = answer.to_string();
+            let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len()).as_bytes());
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+#[test]
+fn github_sign_in() {
+    let mut m = Machine::new("github", 47823);
+    m.seal();
+    let calls: Calls = Arc::default();
+    let base = github_server(47824, calls.clone());
+    let started = m.command(&["--no-open"]).env("PADDOCK_GITHUB_BASE", &base).stdin(Stdio::null()).output().unwrap();
+    assert!(started.status.success(), "{}", text(&started));
+    let token = m.token();
+    let json_body = "Content-Type: application/json\r\n";
+    let status = || {
+        let (code, body) = m.get("/api/github", Some(&token), None);
+        assert_eq!(code, 200, "{body}");
+        (serde_json::from_str::<Value>(&body).unwrap(), body)
+    };
+    assert_eq!(status().0["connected"], false);
+
+    // Connecting shows a code to enter on github.com.
+    let (code, body) = m.post("/api/github/connect", &token, json_body, "{}");
+    assert_eq!(code, 200, "{body}");
+    let shown: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(shown["signIn"]["userCode"], "WDJB-MJHT");
+    assert_eq!(shown["signIn"]["verificationUri"], "https://github.com/login/device");
+
+    // The page asks while the person enters it; GitHub says "pending" once, then sends the key.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut now = status().0;
+    while (now["connected"] != true || !now["signIn"].is_null()) && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(200));
+        now = status().0;
+    }
+    assert_eq!(now["connected"], true, "{now}");
+    assert_eq!(now["login"], "octo-dev");
+
+    // The year's public figures: numbers and languages only.
+    let (code, body) = m.post("/api/github/refresh", &token, json_body, "{}");
+    assert_eq!(code, 200, "{body}");
+    let now: Value = serde_json::from_str(&body).unwrap();
+    let figures = &now["figures"];
+    assert_eq!(figures["contributions"], 2365, "{now}");
+    assert_eq!(figures["lastYear"], 416);
+    assert_eq!(figures["privateCounted"], 2143);
+    assert_eq!(figures["busiestDay"], json!({ "date": "2026-09-13", "count": 86 }));
+    assert_eq!(figures["bestStreak"], 2);
+    assert_eq!(figures["languages"], json!([["Rust", 1], ["TypeScript", 1]]));
+    assert_eq!(figures["reposMade"], 1);
+    assert_eq!(figures["starsOnThem"], 12);
+
+    // The key never reaches the page.
+    for shown in [body, status().1] {
+        assert!(!shown.contains("ghu_") && !shown.contains("ghr_"), "the page saw a key: {shown}");
+    }
+    // It is kept where only its owner can read it, and was renewed once, with no secret.
+    let file = m.state.join("github.json");
+    let saved: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(saved["refreshToken"], "ghr_two", "renewed with the refresh token");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    let calls = calls.lock().unwrap().clone();
+    assert_eq!(calls.iter().filter(|c| c.2.contains("grant_type=refresh_token")).count(), 1, "{calls:?}");
+    assert!(calls.iter().all(|c| !c.2.contains("client_secret")), "{calls:?}");
+    assert!(calls.iter().filter(|c| c.0.starts_with("/login/")).all(|c| c.1.is_empty()), "the key goes only to the API: {calls:?}");
+    assert!(calls.iter().any(|c| c.0 == "/graphql" && c.1 == "Bearer ghu_two"), "{calls:?}");
+
+    // Disconnecting forgets the key and the figures.
+    let (code, body) = m.post("/api/github/disconnect", &token, json_body, "{}");
+    assert_eq!(code, 200, "{body}");
+    let now: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(now["connected"], false);
+    assert!(now["figures"].is_null());
+    assert!(!file.exists() && !m.state.join("github-stats.json").exists());
 }

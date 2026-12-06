@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Paddock</title>
+  <link rel="icon" href="/favicon.svg">
+  <script src="/theme.js"></script>
+  <script src="/icons.js"></script>
+  <link rel="stylesheet" href="/player.css">
+  <link rel="stylesheet" href="/settings.css">
+  <script src="/settings.js" defer></script>
+  <script src="/player.js" defer></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="side" id="side" aria-label="Library">
+      <nav class="panel nav" id="nav" aria-label="Main"></nav>
+      <section class="panel library" id="library" aria-label="Your projects"></section>
+    </aside>
+
+    <main class="panel view" id="view" tabindex="-1">
+      <div class="topbar" id="topbar">
+        <button type="button" class="round" id="back" aria-label="Back"></button>
+        <button type="button" class="round" id="forward" aria-label="Forward"></button>
+        <label class="search">
+          <span class="sr">Search projects, sessions and prompts</span>
+          <input type="search" id="search" placeholder="What do you want to pick up again?" autocomplete="off">
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <button type="button" class="round" id="settings" aria-label="Settings" title="Settings"></button>
+      </div>
+      <div class="content" id="content" aria-live="polite"></div>
+    </main>
+
+    <aside class="panel queue" id="queue" aria-labelledby="queue-title" hidden></aside>
+
+    <footer class="bar" id="bar" aria-label="Now playing"></footer>
+  </div>
+
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title"></dialog>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+</body>
+</html>

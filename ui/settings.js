@@ -8,7 +8,7 @@
 // it in settings.css (one for light, one for dark).
 (() => {
   const TEMPLATES = [
-    { id: '', name: 'Each view’s own', note: 'Classic looks classic, Finder and Simple look like a Mac.' },
+    { id: '', name: 'Each view’s own', note: 'Classic looks classic, Finder and Simple look like a Mac, Player like a music app.' },
     { id: 'mac', name: 'Mac', note: 'System font, soft greys, rounded corners.',
       light: ['#f2f2f4', '#ffffff', '#1d1d1f', '#6b6b70', '#0a6cdc'], dark: ['#1c1c1e', '#242426', '#e8e8ea', '#a1a1a6', '#2f8cff'] },
     { id: 'classic', name: 'Classic', note: 'The original look: cool blue-greys.',
@@ -18,6 +18,11 @@
     { id: 'paper', name: 'Paper', note: 'Warm off-white, like a notebook.',
       light: ['#f3efe6', '#fffdf8', '#2b2620', '#6b6255', '#b0502a'], dark: ['#1a1815', '#24211d', '#ece6dc', '#a89e8f', '#e08a63'] },
   ];
+  // The Player layout's own look, for its preview under "Each view's own".
+  const PLAYER_LOOK = { light: ['#e6e6ea', '#ffffff', '#141416', '#6e6e75', '#15803d'], dark: ['#000000', '#121214', '#f4f4f5', '#8b8b92', '#2fd36f'] };
+  // Which layout a page is, by its address.
+  const LAYOUTS = { '/': 'classic', '/simple': 'simple', '/player': 'player' };
+  const layoutOf = () => LAYOUTS[location.pathname] || 'finder';
   // Each reads at 4.5:1 or more on white; dark mode uses a lighter mix of it.
   const ACCENTS = [
     ['Blue', '#0070eb'], ['Purple', '#9a4fc9'], ['Pink', '#ca3e6f'], ['Red', '#d73537'],
@@ -115,6 +120,8 @@
       win = h('dialog', { class: 'st-window', 'aria-labelledby': 'st-title' });
       win.addEventListener('close', () => {
         clearInterval(poll);
+        clearInterval(githubPoll);
+        githubPoll = null;
         win.remove();
         win = null;
         window.dispatchEvent(new CustomEvent('cc-settings-closed'));
@@ -142,6 +149,7 @@
   }
 
   async function load() {
+    loadGithub();
     try {
       data = await api('/api/state');
     } catch (err) {
@@ -190,18 +198,18 @@
     const radio = (name, value, current, label, onchange, glyph) => h('label', { class: 'st-choice' },
       h('input', { type: 'radio', name, value, 'data-fk': `${name}:${value}`, checked: value === current, onchange }), glyph && icon(glyph), h('span', {}, label));
     // Which page shows the sessions. Picking the other one goes there, and Settings opens again on it.
-    const layout = location.pathname === '/' ? 'classic' : location.pathname === '/simple' ? 'simple' : 'finder';
+    const layout = layoutOf();
     const switchTo = (value) => {
       store('cc-view', value);
       if (value === layout) return;
       try { sessionStorage.setItem('cc-settings-reopen', 'appearance'); } catch { /* it just doesn't reopen */ }
-      location.replace({ finder: '/finder', simple: '/simple' }[value] || '/');
+      location.replace({ finder: '/finder', simple: '/simple', player: '/player' }[value] || '/');
     };
 
     // A small picture of each template, in the current light or dark.
     const preview = (t) => {
       // "Each view's own" shows the look of the view this is open in.
-      const own = TEMPLATES[location.pathname === '/' ? 2 : 1];
+      const own = layout === 'player' ? PLAYER_LOOK : TEMPLATES[layout === 'classic' ? 2 : 1];
       const [ground, surface, ink, muted, accentColor] = (t.id ? t : own)[dark ? 'dark' : 'light'];
       return h('span', { class: 'st-mini', style: { background: ground, 'border-color': muted } },
         h('span', { class: 'st-mini-side', style: { background: ground } },
@@ -216,7 +224,8 @@
         h('div', { class: 'st-choices', role: 'radiogroup', 'aria-label': 'Layout' },
           radio('st-layout', 'classic', layout, 'Classic: one list, with details beside it', () => switchTo('classic'), 'rows-3'),
           radio('st-layout', 'finder', layout, 'Finder: folders you open, like a Mac', () => switchTo('finder'), 'folder-open'),
-          radio('st-layout', 'simple', layout, 'Simple: a card for each project', () => switchTo('simple'), 'layout-grid')),
+          radio('st-layout', 'simple', layout, 'Simple: a card for each project', () => switchTo('simple'), 'layout-grid'),
+          radio('st-layout', 'player', layout, 'Player: projects as playlists, like a music app', () => switchTo('player'), 'circle-play')),
         h('p', { class: 'st-hint' }, 'The page opens in this layout from now on.')),
       h('section', { class: 'st-group' },
         h('h4', {}, 'Theme'),
@@ -277,7 +286,132 @@
         removed.map((a) => h('div', { class: 'st-line' },
           h('span', { class: 'st-dot', style: { '--acct': accountColor(a.name) } }), h('strong', {}, a.name), h('code', {}, a.dir),
           h('button', { type: 'button', class: 'st-btn', onclick: () => restoreAccount(a) }, icon('rotate-ccw'), 'Restore')))),
+      githubGroup(),
     ];
+  }
+
+  // ---------------------------------------------------------------- GitHub
+  // Basic access: Paddock's GitHub App asks for no permissions. The page shows GitHub's code;
+  // the server waits for the key and keeps it (see src/github.rs). The key never comes here.
+
+  let github = null;          // /api/github
+  let githubPoll = null;
+
+  async function loadGithub() {
+    const waiting = github && github.signIn && !github.signIn.error;
+    try {
+      github = await api('/api/github');
+    } catch (err) {
+      github = { failed: err.message };
+    }
+    if (waiting && github.connected) toast(`GitHub connected as @${github.login}.`);
+    watchGithub();
+    if (win && section === 'accounts') draw();
+  }
+
+  // While a code waits to be entered, ask every two seconds whether it has been.
+  function watchGithub() {
+    const waiting = github && github.signIn && !github.signIn.error;
+    if (waiting && !githubPoll) githubPoll = setInterval(loadGithub, 2000);
+    if (!waiting && githubPoll) {
+      clearInterval(githubPoll);
+      githubPoll = null;
+    }
+  }
+
+  async function connectGithub() {
+    try {
+      github = await api('/api/github/connect', {});
+      watchGithub();
+      draw();
+      win.querySelector('[data-fk="st-gh-open"]')?.focus();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  async function openGithub() {
+    const code = github.signIn.userCode;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Code copied. Paste it on the GitHub page.');
+    } catch {
+      toast(`Enter ${code} on the GitHub page.`);
+    }
+    window.open(github.signIn.verificationUri, '_blank', 'noopener,noreferrer');
+  }
+
+  async function cancelGithub() {
+    try {
+      github = await api('/api/github/disconnect', {});
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    watchGithub();
+    draw();
+  }
+
+  async function disconnectGithub() {
+    const ok = await ask({
+      title: 'Disconnect GitHub?',
+      body: [
+        h('p', {}, 'Paddock forgets its GitHub sign-in and your GitHub figures. Everything else stays.'),
+        h('p', { class: 'st-hint' }, 'To take Paddock’s access back on GitHub as well, remove it from ',
+          h('a', { href: github.manageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'your authorized apps'), '.'),
+      ],
+      confirmLabel: 'Disconnect',
+      danger: true,
+      onConfirm: async () => { github = await api('/api/github/disconnect', {}); },
+    });
+    if (ok) toast('GitHub disconnected.');
+    draw();
+  }
+
+  function githubGroup() {
+    const g = github;
+    const waiting = g && g.signIn && !g.signIn.error;
+    const number = (n) => Number(n).toLocaleString();
+    const year = (f) => [
+      `${f.year}: ${number(f.contributions)} contributions on ${plural(f.activeDays, 'day')}`,
+      f.lastYear > 0 && `${(f.contributions / f.lastYear).toFixed(1)}× ${f.year - 1}`,
+      f.languages.length > 0 && `mostly ${f.languages[0][0]}`,
+    ].filter(Boolean).join(' · ');
+    let body;
+    if (!g) body = h('p', { class: 'st-hint' }, 'Looking…');
+    else if (g.failed) body = h('p', { class: 'st-error' }, g.failed);
+    else if (g.connected) {
+      body = [
+        h('div', { class: 'st-line' },
+          icon('git-branch'), h('strong', {}, `@${g.login}`),
+          h('span', { class: 'st-hint' }, g.connectedAt ? `connected ${since(g.connectedAt)}` : 'connected'),
+          h('span', { class: 'st-spacer' }),
+          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-gh-disconnect', onclick: disconnectGithub }, icon('unplug'), 'Disconnect…')),
+        g.figures ? h('p', { class: 'st-hint' }, year(g.figures))
+          : h('p', { class: 'st-hint' }, g.error ? '' : 'Fetching your year from GitHub…'),
+        g.error && h('p', { class: 'st-hint st-warn' }, `Could not fetch your year: ${g.error}`),
+      ];
+    } else if (waiting) {
+      const until = new Date(g.signIn.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      body = [
+        h('p', { class: 'st-hint' }, 'Enter this code on GitHub, then approve Paddock:'),
+        h('p', { class: 'st-code', 'aria-label': `Code ${g.signIn.userCode.split('').join(' ')}` }, g.signIn.userCode),
+        h('div', { class: 'st-buttons' },
+          h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-gh-open', onclick: openGithub }, icon('copy'), 'Copy code and open GitHub'),
+          h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-cancel', onclick: cancelGithub }, 'Cancel')),
+        h('p', { class: 'st-hint', role: 'status' }, `Waiting for you on GitHub. The code works until ${until}.`),
+      ];
+    } else {
+      body = [
+        g.signIn && g.signIn.error && h('p', { class: 'st-hint st-warn' }, g.signIn.error),
+        !g.signIn && g.signedOut && h('p', { class: 'st-hint st-warn' }, g.signedOut),
+        h('div', { class: 'st-buttons' },
+          h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-gh-connect', onclick: connectGithub }, icon('log-in'), g.signIn ? 'Try again' : 'Connect GitHub…')),
+      ];
+    }
+    return h('section', { class: 'st-group' },
+      h('h4', {}, 'GitHub'),
+      h('p', { class: 'st-hint' }, 'Adds your public GitHub year to your Wrapped, and your name if you join the leaderboard. Paddock asks for no permissions: it sees only what anyone can see on your profile, and it can’t see or change your repositories.'),
+      body);
   }
 
   function accountRow(a) {
@@ -664,7 +798,7 @@
       `Claude Code: ${diag.claudeCode || 'unknown'}`,
       `Accounts: ${diag.accounts ?? 'unknown'}`,
       `Auto-update: ${diag.autoUpdate ? 'on' : 'off'}`,
-      `Layout: ${location.pathname === '/' ? 'Classic' : 'Finder'}`,
+      `Layout: ${{ classic: 'Classic', finder: 'Finder', simple: 'Simple', player: 'Player' }[layoutOf()]}`,
       `Browser: ${browserName()}`,
       ...(include.checked && recent.length ? ['', 'Recent errors:', ...recent.slice(0, 5).map((e) => `- ${e}`)] : []),
     ].join('\n');

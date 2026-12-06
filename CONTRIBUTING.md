@@ -50,13 +50,16 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `src/loops.rs` | The loop check ("Worth a look") |
 | `src/team.rs` | Teams of sub-agents |
 | `src/cli.rs` | The `paddock` command line |
+| `src/github.rs` | Connecting GitHub (device flow, no permissions) and the public year it reads |
+| `src/update.rs` | Updating itself from GitHub releases |
 | `src/os/` | Everything that differs between macOS, Linux and Windows |
 | `ui/app.js` | The Classic layout (`/`) |
 | `ui/concept.js` | The Finder layout (`/finder`), including the Usage view |
 | `ui/simple.js` | The Simple layout (`/simple`) |
+| `ui/player.js` | The Player layout (`/player`) |
 | `ui/sky.js` | The 3D usage model, drawn on a canvas |
 | `ui/settings.js` | The Settings window, shared by every layout |
-| `tests/e2e.rs` | End-to-end tests; `tests/support/fake_claude.rs` stands in for `claude` |
+| `tests/e2e.rs` | End-to-end tests; `tests/support/fake_claude.rs` stands in for `claude`, and small servers in it for GitHub |
 
 ## Before you open a pull request
 
@@ -79,8 +82,11 @@ These are promises to the people who use it (see "What it never does" in the
   The test suite checks this on every run.
 - **Close** only stops a session; its transcript stays and it can be resumed.
 - Names, pins and other Paddock records live in Paddock's own folder, never in a transcript.
-- Nothing leaves the machine except the daily update check to GitHub. The page talks only
-  to the local server, which listens on `127.0.0.1` and wants its token on every API call.
+- Nothing about sessions leaves the machine. The server talks to GitHub only for the daily
+  update check and, once someone connects GitHub, to read their public profile (with no
+  permissions). The page talks only to the local server, which listens on `127.0.0.1` and
+  wants its token on every API call. Keys stay on the server, in files only their owner
+  can read, and go to `curl` on its standard input, never on its command line.
 
 ## Releases
 

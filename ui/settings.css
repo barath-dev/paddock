@@ -266,6 +266,7 @@
 }
 
 /* Updates and problem reports. */
+.st-code { margin: 0.15rem 0; font: 700 26px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.14em; user-select: all; }
 .st-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 a.st-btn { text-decoration: none; }
 .st-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 13px; cursor: pointer; }
