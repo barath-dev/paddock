@@ -522,6 +522,8 @@ Paddock is free and open source. If it saves you time, you can help keep it goin
 
 - [GitHub Sponsors](https://github.com/sponsors/barath-dev): monthly or once, and GitHub
   takes no fee.
+- [Buy Me a Coffee](https://buymeacoffee.com/barathwaj): once, with any card, and no
+  account needed.
 
 The same links are on the [homepage](https://barath-dev.github.io/paddock/#support), behind
 the **Sponsor** button at the top of this repository, and in **Settings › General** in the
