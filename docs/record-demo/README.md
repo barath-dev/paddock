@@ -14,6 +14,10 @@ node docs/record-demo/record.mjs
 For the screenshot alone, add `--still`: it skips the narration and the recording, so
 it needs neither the voice nor ffmpeg. `--no-music` leaves the music bed out.
 
+`--film site` takes the homepage's pictures instead: each layout as it opens, and the
+Player layout's Usage, in light and dark, as WebP in `site/shots/`. Like `--still` it needs
+neither the voice nor ffmpeg. Take them again when a layout changes.
+
 It needs Node 22 or later, Google Chrome, and ffmpeg with ffprobe (and libx264). Set
 `CHROME`, `FFMPEG` or `FFPROBE` if they are not in the usual place. It was written on macOS.
 

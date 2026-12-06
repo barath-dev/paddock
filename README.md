@@ -2,6 +2,8 @@
 
 **Every Claude Code and Codex session on your machine, in one place.**
 
+[Homepage](https://barath-dev.github.io/paddock/) · [Install](#install) · [Release notes](https://github.com/barath-dev/paddock/releases)
+
 Paddock was called cc-sessions until 2.8. An install from before moves over by itself the
 first time the new version runs, and the `cc-sessions` command keeps working.
 
