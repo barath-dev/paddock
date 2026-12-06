@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddock: every Claude Code and Codex session, in one place</title>
+<meta name="description" content="See, close and resume every Claude Code and Codex session across all your accounts, from one page on your own computer. Free and open source, for macOS, Linux and Windows.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Paddock">
+<meta property="og:description" content="Every Claude Code and Codex session on your machine, in one place.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://barath-dev.github.io/paddock/og.jpg">
+<meta property="og:image:alt" content="The Paddock page in its Player layout: projects, the sessions open now and the queue of what needs you.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <a class="brand" href="./" aria-label="Paddock home">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#16202b"/><rect x="7" y="8" width="4" height="16" rx="2" fill="#16a394"/><rect x="14" y="8" width="4" height="16" rx="2" fill="#8a63e6"/><rect x="21" y="8" width="4" height="16" rx="2" fill="#e0812b"/></svg>
+    <span>Paddock</span>
+  </a>
+  <nav aria-label="Page">
+    <a href="#install">Install</a>
+    <a href="https://github.com/barath-dev/paddock">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <h1 id="hero-title">Every Claude Code and Codex session on your machine, in one place.</h1>
+    <p class="lede">See what needs you, close what’s finished and pick any conversation up again, across every account you use. One small program that runs on your own computer, for macOS, Linux and Windows.</p>
+    <div class="get" data-install>
+      <div class="os" role="tablist" aria-label="Your system">
+        <button type="button" role="tab" id="os-unix" aria-selected="true" aria-controls="line-unix">macOS and Linux</button>
+        <button type="button" role="tab" id="os-win" aria-selected="false" aria-controls="line-win" tabindex="-1">Windows</button>
+      </div>
+      <div class="line" id="line-unix" role="tabpanel" aria-labelledby="os-unix">
+        <code>curl -fsSL https://raw.githubusercontent.com/barath-dev/paddock/main/install.sh | sh</code>
+        <button type="button" class="copy" data-copy>Copy</button>
+      </div>
+      <div class="line line-win" id="line-win" role="tabpanel" aria-labelledby="os-win" hidden>
+        <code>irm https://raw.githubusercontent.com/barath-dev/paddock/main/install.ps1 | iex</code>
+        <button type="button" class="copy" data-copy>Copy</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="looks" aria-labelledby="looks-title">
+    <h2 id="looks-title" class="quiet-title">The same sessions, four ways to look at them</h2>
+    <div class="window">
+      <div class="window-bar">
+        <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="layouts" role="tablist" aria-label="Layouts">
+          <button type="button" role="tab" id="tab-player" aria-controls="look-player" aria-selected="true">Player</button>
+          <button type="button" role="tab" id="tab-classic" aria-controls="look-classic" aria-selected="false" tabindex="-1">Classic</button>
+          <button type="button" role="tab" id="tab-finder" aria-controls="look-finder" aria-selected="false" tabindex="-1">Finder</button>
+          <button type="button" role="tab" id="tab-simple" aria-controls="look-simple" aria-selected="false" tabindex="-1">Simple</button>
+        </div>
+        <span class="address" aria-hidden="true">127.0.0.1:4777</span>
+      </div>
+      <div class="window-view">
+        <figure class="look" id="look-player" role="tabpanel" aria-labelledby="tab-player">
+          <picture>
+            <source srcset="shots/player-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="shots/player-light.webp" width="2560" height="1600" alt="The Player layout: projects down the left as playlists with generated cover art, the sessions that are open now in the middle, and a queue on the right listing what needs you, then what is working.">
+          </picture>
+          <figcaption>Projects as playlists, what needs you as the queue, and a bar that always shows the session to open next.</figcaption>
+        </figure>
+        <figure class="look" id="look-classic" role="tabpanel" aria-labelledby="tab-classic" hidden>
+          <picture>
+            <source srcset="shots/classic-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="shots/classic-light.webp" width="2560" height="1600" loading="lazy" alt="The Classic layout: folders on the left, and every session in one list with its account, its state (working, blocked, idle) and when it was last active.">
+          </picture>
+          <figcaption>Every session in one list, with folders, filters by account and state, and alerts when one starts waiting for you.</figcaption>
+        </figure>
+        <figure class="look" id="look-finder" role="tabpanel" aria-labelledby="tab-finder" hidden>
+          <picture>
+            <source srcset="shots/finder-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="shots/finder-light.webp" width="2560" height="1600" loading="lazy" alt="The Finder layout: a sidebar with Recents, Needs you, Open now, Usage and the accounts, and the sessions of a project folder shown like files.">
+          </picture>
+          <figcaption>Folders and sessions the way a Mac shows files, with Quick Look, Usage and a list, column or icon view.</figcaption>
+        </figure>
+        <figure class="look" id="look-simple" role="tabpanel" aria-labelledby="tab-simple" hidden>
+          <picture>
+            <source srcset="shots/simple-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="shots/simple-light.webp" width="2560" height="1600" loading="lazy" alt="The Simple layout: one card per project with the sessions that need you first, each with an Open or Resume button.">
+          </picture>
+          <figcaption>One card per project, what needs you first, and one button to open or resume each session.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="does" aria-labelledby="does-title">
+    <h2 id="does-title">What it does</h2>
+    <dl class="abilities">
+      <div>
+        <dt>Every account at once</dt>
+        <dd>Work, personal, a client’s: each Claude Code or Codex account keeps its own folder and login. Paddock reads them all and shows them together, grouped by project, each account in its own colour.</dd>
+      </div>
+      <div>
+        <dt>What needs you comes first</dt>
+        <dd>Sessions waiting for an answer rise to the top, and an alert can tell you the moment one starts waiting or finishes. Working, idle and done are marked too.</dd>
+      </div>
+      <div>
+        <dt>Close and resume</dt>
+        <dd>Close stops a session and keeps its conversation. Resume opens any conversation again in a terminal, in its folder, with the account it ran in.</dd>
+      </div>
+      <div>
+        <dt>Worth a look</dt>
+        <dd>Sessions that seem to be going round in circles, with the same error coming back after each fix, are marked so you can step in, judged against your own usual.</dd>
+      </div>
+      <div>
+        <dt>Teams of sub-agents</dt>
+        <dd>See a session’s sub-agents at work, add members with a model and a job, and run the team in the background.</dd>
+      </div>
+      <div>
+        <dt>From the terminal too</dt>
+        <dd><code>paddock list</code>, <code>history</code>, <code>close</code> and the account commands do the same from a shell, and every account gets a shortcut like <code>claude-work</code>.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="usage" aria-labelledby="usage-title">
+    <div class="usage-text">
+      <h2 id="usage-title">Where the tokens went</h2>
+      <p>Usage counts both tools across every account: today, the last week, month or year against the same time before, day by day, when in the week you work, and by project, session, account and model.</p>
+    </div>
+    <figure class="usage-shot">
+      <picture>
+        <source srcset="shots/usage-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="shots/usage-light.webp" width="2560" height="1600" loading="lazy" alt="Usage in the Player layout: 173 million tokens in the last 30 days, the busiest day, the days used, and a column for each day.">
+      </picture>
+    </figure>
+  </section>
+
+  <section class="never" aria-labelledby="never-title">
+    <h2 id="never-title">What it never does</h2>
+    <p class="never-intro">The page can end processes, so these are promises, and the test suite checks the first one on every run.</p>
+    <ul class="promises">
+      <li>It never deletes or moves anything in your account folders.</li>
+      <li>Close only stops a session. Its conversation stays, ready to resume.</li>
+      <li>Removing an account only hides it. Its folder, login and history stay on disk.</li>
+      <li>Your sessions, prompts and folders never leave your computer.</li>
+      <li>The page talks only to Paddock on your own machine, which wants its key on every request.</li>
+    </ul>
+  </section>
+
+  <section class="install" id="install" aria-labelledby="install-title">
+    <h2 id="install-title">Install</h2>
+    <ol class="steps">
+      <li>
+        <h3>Run the install line in a terminal</h3>
+        <p>It downloads the program for your system and checks it against the release’s SHA&#8209;256 list.</p>
+        <div class="lines">
+          <div>
+            <span>macOS and Linux</span>
+            <div class="line"><code>curl -fsSL https://raw.githubusercontent.com/barath-dev/paddock/main/install.sh | sh</code><button type="button" class="copy" data-copy>Copy</button></div>
+          </div>
+          <div>
+            <span>Windows, in PowerShell</span>
+            <div class="line line-win"><code>irm https://raw.githubusercontent.com/barath-dev/paddock/main/install.ps1 | iex</code><button type="button" class="copy" data-copy>Copy</button></div>
+          </div>
+        </div>
+      </li>
+      <li>
+        <h3>Answer a few questions</h3>
+        <p>The command name, the port, a clickable shortcut, which accounts to add and automatic updates. Each has a default, so pressing Enter through them works.</p>
+      </li>
+      <li>
+        <h3>Type <code>paddock</code></h3>
+        <p>The page opens in your browser. Paddock keeps itself up to date, and <code>paddock setup</code> changes any answer later.</p>
+      </li>
+    </ol>
+    <p class="note">You need Claude Code or Codex on the same computer. Paddock is open source under the MIT licence, and is not affiliated with Anthropic or OpenAI.</p>
+  </section>
+
+  <section class="support" id="support" aria-labelledby="support-title">
+    <h2 id="support-title">Support Paddock</h2>
+    <p>Paddock is free and open source. If it saves you time, you can help keep it going.</p>
+    <ul class="ways">
+      <li>
+        <a href="https://github.com/sponsors/barath-dev">
+          <strong>GitHub Sponsors</strong>
+          <span>Monthly or once. GitHub takes no fee.</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <span class="brand-small">Paddock</span>
+  <a href="https://github.com/barath-dev/paddock">Source on GitHub</a>
+  <a href="https://github.com/barath-dev/paddock/releases">Release notes</a>
+  <a href="https://github.com/barath-dev/paddock/issues/new/choose">Report a problem</a>
+  <a href="#support">Support Paddock</a>
+  <a href="https://github.com/barath-dev/paddock/blob/main/LICENSE">MIT licence</a>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>

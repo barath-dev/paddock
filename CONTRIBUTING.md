@@ -59,6 +59,8 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `ui/player.js` | The Player layout (`/player`) |
 | `ui/sky.js` | The 3D usage model, drawn on a canvas |
 | `ui/settings.js` | The Settings window, shared by every layout |
+| `site/` | The homepage, published to GitHub Pages by `.github/workflows/pages.yml` when it changes on main |
+| `docs/record-demo/` | The demo films and the homepage's pictures, made from a made-up home folder |
 | `tests/e2e.rs` | End-to-end tests; `tests/support/fake_claude.rs` stands in for `claude`, and small servers in it for GitHub |
 
 ## Before you open a pull request

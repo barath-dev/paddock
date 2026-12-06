@@ -21,6 +21,7 @@
 // --film whats-new makes a 15-second square clip of what is new in 2.6 and 2.7, for
 // a social feed (docs/whats-new.mp4), instead of the launch film, and no still.
 // --out writes the film somewhere else.
+// --film site takes the homepage's pictures instead (site/shots/): every layout, light and dark.
 // CHROME, FFMPEG, FFPROBE and SAY name the programs if they are not in the usual place.
 // DEMO_WORK_DIR is where the frames go while recording (about 500 MB; default
 // the system's temporary folder).
@@ -410,7 +411,7 @@ function buildDemo() {
     writeJson(path.join(STATE, 'update.json'), { latest: 'v2.7.2', checkedAt: now, justUpdated: { from: 'v2.5.1', to: 'v2.7.2', at: now - 5 * MIN } });
   }
   // The Paddock film adds a Codex account; its running sessions are returned, to be held open when filmed.
-  return FILM === 'paddock' ? buildCodex(now) : [];
+  return FILM === 'paddock' || FILM === 'site' ? buildCodex(now) : [];
 }
 
 // Random numbers seeded by a title, so every run makes the same.
@@ -1276,10 +1277,47 @@ async function capturePaddock({ page, open, openFinder, shots }) {
   writeJson(path.join(shots, 'shots.json'), { view: VIEW, scale: SCALE, shots: list });
 }
 
+// The homepage's pictures: each layout as it opens, and the Player's Usage, in light and
+// dark, as WebP at twice the size they are shown. Reduced motion holds the moving parts still.
+async function captureSite({ a, page, shots, token }) {
+  mkdirSync(shots, { recursive: true });
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const SHOTS = [
+    ['player', '/player', `document.querySelectorAll('.tile').length > 0`],
+    ['classic', '/', `document.querySelectorAll('#list .row').length > 0 && document.querySelector('#conn-state').dataset.state === 'online'
+      && !(document.querySelector('.list-note') || { textContent: '' }).textContent.startsWith('Reading')`],
+    // The Finder opens on two folders; the favourite, storefront, shows the sessions in one.
+    ['finder', '/finder', `document.querySelectorAll('.cell').length > 0 && document.querySelectorAll('.sb-item').length > 5`,
+      `[...document.querySelectorAll('.sb-item')].find((e) => e.textContent.includes('storefront')).click()`],
+    ['simple', '/simple', `document.querySelectorAll('#cards > *').length > 0`],
+    ['usage', '/player#/usage', `location.hash === '#/usage' && document.querySelectorAll('#content svg').length > 0`],
+  ];
+  for (const theme of ['light', 'dark']) {
+    // Added after the recorder's own, so it wins: this theme, and no remembered layout to send / elsewhere.
+    await page.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `try { localStorage.setItem('cc-theme', ${JSON.stringify(theme)}); localStorage.removeItem('cc-view'); } catch {}`,
+    });
+    for (const [name, where, ready, then] of SHOTS) {
+      const [address, hash] = where.split('#');
+      await page.send('Page.navigate', { url: `http://127.0.0.1:${PORT}${address}?t=${token}${hash ? `#${hash}` : ''}` });
+      await a.waitFor(ready, `the ${name} picture`);
+      if (then) {
+        await page.evaluate(then);
+        await a.waitFor(`document.querySelectorAll('.cell').length > 3`, `the ${name} picture, opened`);
+      }
+      await sleep(1200);
+      const shot = await page.send('Page.captureScreenshot', { format: 'webp', quality: 88 });
+      writeFileSync(path.join(shots, `${name}-${theme}.webp`), Buffer.from(shot.data, 'base64'));
+      log(`Shot ${name}-${theme}`);
+    }
+  }
+}
+
 const FILMS = {
   launch: { narration: NARRATION, tour, target: 'demo.mp4' },
   'whats-new': { narration: null, setup: setupWhatsNew, tour: tourWhatsNew, target: 'whats-new.mp4' },
-  paddock: { capture: capturePaddock },
+  paddock: { capture: capturePaddock, film: true },
+  site: { capture: captureSite, shots: path.join(REPO, 'site', 'shots') },
 };
 
 // ----------------------------------------------------------------- narration
@@ -1712,10 +1750,10 @@ async function main() {
     // The Paddock film is filmed as stills here and made into a film by paddock-film/film.mjs.
     if (film.capture) {
       holdCodex(held);
-      const shots = path.join(HERE, 'paddock-film', '.shots');
-      rmSync(shots, { recursive: true, force: true });
-      await film.capture({ a, page, open, openFinder, shots });
-      if (!STILLS_ONLY) {
+      const shots = film.shots || path.join(HERE, 'paddock-film', '.shots');
+      if (film.film) rmSync(shots, { recursive: true, force: true });
+      await film.capture({ a, page, open, openFinder, shots, token });
+      if (film.film && !STILLS_ONLY) {
         const { makeFilm } = await import('./paddock-film/film.mjs');
         await makeFilm({ cut: option('--cut') || 'both', draft: process.argv.includes('--draft'), out: OUT ? path.resolve(OUT) : undefined });
       }
