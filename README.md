@@ -96,8 +96,10 @@ release notes. It shows once per update; **Got it** or Esc closes it.
 
 ## Connecting GitHub
 
-**Settings › Accounts › GitHub** connects your GitHub account, so your Wrapped can show
-your public GitHub year next to your Claude Code one, and a leaderboard can show your name.
+**Settings › Accounts › GitHub** connects your GitHub account. Settings then shows a line
+about your public GitHub year (contributions, against last year, your main language). It is
+there for the year in review (Wrapped), coming next, and for your name on a leaderboard if
+you choose to join one.
 
 - **Connect GitHub…** shows a code. **Copy code and open GitHub** copies it and opens
   github.com, where you paste it and approve Paddock. The page connects by itself.
@@ -137,7 +139,7 @@ Your Claude sessions keep running either way.
 
 The page has four layouts, picked in **Settings › Appearance › Layout**; it opens in the one
 you used last. All show the same sessions and accounts; alerts are in the classic layout
-and token usage in the Finder layout.
+and token usage in the Finder and Player layouts.
 
 ### Classic layout
 
@@ -258,13 +260,15 @@ The templates and primary colour from Settings apply here as on the other layout
 - **Rename** a session with the pencil on its row, by double-clicking its name, or with
   Enter in the Finder layout. The name is kept by Paddock and shown in the page and on
   the command line; Claude Code and Codex keep their own titles. Clear the name to go back to that title.
-- **Settings**, from the classic header or the Finder sidebar:
+- **Settings**, from the classic header, the Finder sidebar, or the gear at the top of the
+  Simple and Player layouts:
   - **Appearance**: the layout; Light, Dark or Match system; a template (Mac, Classic,
     Graphite or Paper, or each layout's own look); and a primary colour for buttons, links
     and what is selected. These are kept in the browser.
   - **Accounts**: tool, login, plan, shortcut and folder of each account. Add (as a Claude
     Code or a Codex account), rename, change login, remove and restore. **Edit…** opens one dialog for an account's name, alias,
-    colour (which marks it everywhere), login and removal.
+    colour (which marks it everywhere), login and removal. **GitHub** connects your GitHub
+    account with basic access (see [Connecting GitHub](#connecting-github)).
   - **General**: **updates** (version, check now, automatic or not), **report a problem**
     and **suggest a feature**, the **code editor** that folders open in, picked from the ones found on
     this computer (VS Code, Cursor, Windsurf, Zed, VSCodium, Sublime Text, IntelliJ IDEA,
@@ -408,6 +412,8 @@ In the settings folder above:
 | `ui-token` | Access key for the web app (readable only by you). |
 | `ui.pid`, `ui.log` | The running server's pid and its log. |
 | `update.json` | The last update check, and the last update installed (for What's new). |
+| `github.json` | The GitHub sign-in, if you connected GitHub (readable only by you). |
+| `github-stats.json` | Your public GitHub year as numbers and languages, read once a day. |
 
 `idleMinutes` in `config.json` sets how long the server waits with no page open before it
 stops; `0` keeps it running until you stop it.
@@ -420,6 +426,10 @@ another browser starts with the defaults.
 The page can end processes, so the server listens on `127.0.0.1` only, requires the token
 from `ui-token` on every API call, rejects requests whose `Host` is not
 `127.0.0.1:<port>` or `localhost:<port>`, and only accepts JSON `POST`s for changes.
+
+If you connect GitHub, its sign-in key never reaches the page. It stays in `github.json`,
+readable only by you, and goes to `curl` on its standard input, so it never shows in the
+list of processes.
 
 ## How sessions are read and closed
 
