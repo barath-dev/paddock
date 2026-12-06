@@ -2,7 +2,7 @@
 
 **Every Claude Code and Codex session on your machine, in one place.**
 
-[Homepage](https://barath-dev.github.io/paddock/) · [Install](#install) · [Release notes](https://github.com/barath-dev/paddock/releases)
+[Homepage](https://barath-dev.github.io/paddock/) · [Install](#install) · [Release notes](https://github.com/barath-dev/paddock/releases) · [Support Paddock](#support-paddock)
 
 Paddock was called cc-sessions until 2.8. An install from before moves over by itself the
 first time the new version runs, and the `cc-sessions` command keeps working.
@@ -269,8 +269,8 @@ The templates and primary colour from Settings apply here as on the other layout
     Code or a Codex account), rename, change login, remove and restore. **Edit…** opens one dialog for an account's name, alias,
     colour (which marks it everywhere), login and removal. **GitHub** connects your GitHub
     account with basic access (see [Connecting GitHub](#connecting-github)).
-  - **General**: **updates** (version, check now, automatic or not), **report a problem**
-    and **suggest a feature**, the **code editor** that folders open in, picked from the ones found on
+  - **General**: **updates** (version, check now, automatic or not), **report a problem**,
+    **suggest a feature** and **support Paddock**, the **code editor** that folders open in, picked from the ones found on
     this computer (VS Code, Cursor, Windsurf, Zed, VSCodium, Sublime Text, IntelliJ IDEA,
     WebStorm, PyCharm, GoLand, RustRover, Android Studio), and disconnecting, which stops
     the server.
@@ -515,6 +515,17 @@ which the What's new window reads. `cargo test` fails if the first entry is not 
 version in `Cargo.toml`, so bump both together.
 
 To help build Paddock, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support Paddock
+
+Paddock is free and open source. If it saves you time, you can help keep it going:
+
+- [GitHub Sponsors](https://github.com/sponsors/barath-dev): monthly or once, and GitHub
+  takes no fee.
+
+The same links are on the [homepage](https://barath-dev.github.io/paddock/#support), behind
+the **Sponsor** button at the top of this repository, and in **Settings › General** in the
+page.
 
 ## Licence
 

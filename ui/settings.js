@@ -679,6 +679,9 @@
   // ------------------------------------------------------ updates and reports
 
   const REPO_URL = 'https://github.com/barath-dev/paddock';
+  // The homepage's list of ways to support Paddock: one address, so the list can change
+  // without a new version.
+  const SUPPORT_URL = 'https://barath-dev.github.io/paddock/#support';
   let version = null;         // the server's, from /api/state
   let update = null;          // its update status, from /api/state
   const errors = [];          // the last few error messages shown, for a report
@@ -890,7 +893,8 @@
       h('div', { class: 'st-buttons' },
         h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-report', onclick: () => report() }, icon('bug'), 'Report a problem…'),
         link(`${REPO_URL}/issues/new?template=feature_request.yml`, 'lightbulb', 'Suggest a feature'),
-        link(`${REPO_URL}/releases`, 'list', 'Release notes')));
+        link(`${REPO_URL}/releases`, 'list', 'Release notes'),
+        link(SUPPORT_URL, 'heart', 'Support Paddock')));
   }
 
   window.ccUpdates = { seen };
