@@ -92,6 +92,25 @@ release notes. It shows once per update; **Got it** or Esc closes it.
   the request for the latest release.
 - Versions before 2.6.0 cannot update themselves: run the install line once more.
 
+## Connecting GitHub
+
+**Settings › Accounts › GitHub** connects your GitHub account, so your Wrapped can show
+your public GitHub year next to your Claude Code one, and a leaderboard can show your name.
+
+- **Connect GitHub…** shows a code. **Copy code and open GitHub** copies it and opens
+  github.com, where you paste it and approve Paddock. The page connects by itself.
+- Paddock's GitHub App asks for **no permissions**. It sees only what anyone can see on
+  your profile: your contribution calendar, your public repositories, your name. It cannot
+  see private repositories or change anything.
+- The sign-in is kept in `github.json` in Paddock's folder, readable only by you, and is
+  never sent to the page. It lasts eight hours and Paddock renews it. The figures it reads
+  (numbers and languages, no repository names) are kept in `github-stats.json` and read
+  again once a day.
+- **Disconnect…** forgets both. To take Paddock's access back on GitHub too, remove it from
+  [your authorized apps](https://github.com/settings/apps/authorizations).
+- Nothing is sent to GitHub until you connect, and nothing about your sessions is sent at
+  all: Paddock only reads from GitHub. It uses the system's `curl`.
+
 ## Reporting problems
 
 **Settings › General › Report a problem** (or the **Report** button on any error message,
@@ -306,6 +325,8 @@ have a dashed outline. Working teams come first. It updates every few seconds, a
 - The one place it writes outside its own folder is a project's `.claude/agents`, when you
   add or change a team member. What the lead does is kept in `teams.json`.
 - Its own records are rewritten in place with the previous version kept as `<file>.bak`.
+- It talks to GitHub only to check for updates and, if you connect GitHub, to read your
+  public profile. It never sends your sessions, prompts or folders anywhere.
 
 The only files it removes are its own launchers: its pid file, a command link it created
 when you change the command name, and on Windows the `claude-<name>.cmd` or

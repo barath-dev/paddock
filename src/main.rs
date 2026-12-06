@@ -12,6 +12,7 @@ mod cli;
 mod closing;
 mod codex;
 mod editors;
+mod github;
 mod history;
 mod logos;
 mod loops;

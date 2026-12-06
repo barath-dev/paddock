@@ -20,6 +20,7 @@ use crate::accounts::{self, Account};
 use crate::tools::{self, AuthInfo, Tool};
 use crate::closing;
 use crate::editors;
+use crate::github;
 use crate::history::{self, Artifact, Tokens};
 use crate::logos;
 use crate::loops;
@@ -615,6 +616,14 @@ impl App {
                 Ok(update::status())
             }
             "/api/update/install" => self.update_now(),
+            // GitHub, with basic access: the sign-in waits in the background (see github.rs).
+            "/api/github/connect" => github::connect(),
+            "/api/github/disconnect" => github::disconnect(),
+            "/api/github/refresh" => {
+                // A failed fetch is shown in the status, not as a failed request.
+                let _ = github::refresh_stats();
+                Ok(github::status())
+            }
             "/api/loops/dismiss" => {
                 // "Not a loop" (or, with dismissed false, taking that back).
                 let (account, session_id) = (need("account")?, need("sessionId")?);
@@ -800,6 +809,7 @@ fn handle(app: &App, mut request: Request) {
             "/api/team" => app.team(&query),
             "/api/teams" => app.teams(),
             "/api/diagnostics" => Ok(report::diagnostics()),
+            "/api/github" => Ok(github::status()),
             "/api/editors" => Ok(json!({ "editors": editors::installed().iter().map(|e| json!({ "id": e.id, "name": e.name })).collect::<Vec<_>>() })),
             _ => return respond_json(request, 404, &json!({ "error": "Not found." })),
         }

@@ -120,6 +120,8 @@
       win = h('dialog', { class: 'st-window', 'aria-labelledby': 'st-title' });
       win.addEventListener('close', () => {
         clearInterval(poll);
+        clearInterval(githubPoll);
+        githubPoll = null;
         win.remove();
         win = null;
         window.dispatchEvent(new CustomEvent('cc-settings-closed'));
@@ -147,6 +149,7 @@
   }
 
   async function load() {
+    loadGithub();
     try {
       data = await api('/api/state');
     } catch (err) {
@@ -283,7 +286,132 @@
         removed.map((a) => h('div', { class: 'st-line' },
           h('span', { class: 'st-dot', style: { '--acct': accountColor(a.name) } }), h('strong', {}, a.name), h('code', {}, a.dir),
           h('button', { type: 'button', class: 'st-btn', onclick: () => restoreAccount(a) }, icon('rotate-ccw'), 'Restore')))),
+      githubGroup(),
     ];
+  }
+
+  // ---------------------------------------------------------------- GitHub
+  // Basic access: Paddock's GitHub App asks for no permissions. The page shows GitHub's code;
+  // the server waits for the key and keeps it (see src/github.rs). The key never comes here.
+
+  let github = null;          // /api/github
+  let githubPoll = null;
+
+  async function loadGithub() {
+    const waiting = github && github.signIn && !github.signIn.error;
+    try {
+      github = await api('/api/github');
+    } catch (err) {
+      github = { failed: err.message };
+    }
+    if (waiting && github.connected) toast(`GitHub connected as @${github.login}.`);
+    watchGithub();
+    if (win && section === 'accounts') draw();
+  }
+
+  // While a code waits to be entered, ask every two seconds whether it has been.
+  function watchGithub() {
+    const waiting = github && github.signIn && !github.signIn.error;
+    if (waiting && !githubPoll) githubPoll = setInterval(loadGithub, 2000);
+    if (!waiting && githubPoll) {
+      clearInterval(githubPoll);
+      githubPoll = null;
+    }
+  }
+
+  async function connectGithub() {
+    try {
+      github = await api('/api/github/connect', {});
+      watchGithub();
+      draw();
+      win.querySelector('[data-fk="st-gh-open"]')?.focus();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  async function openGithub() {
+    const code = github.signIn.userCode;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Code copied. Paste it on the GitHub page.');
+    } catch {
+      toast(`Enter ${code} on the GitHub page.`);
+    }
+    window.open(github.signIn.verificationUri, '_blank', 'noopener,noreferrer');
+  }
+
+  async function cancelGithub() {
+    try {
+      github = await api('/api/github/disconnect', {});
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    watchGithub();
+    draw();
+  }
+
+  async function disconnectGithub() {
+    const ok = await ask({
+      title: 'Disconnect GitHub?',
+      body: [
+        h('p', {}, 'Paddock forgets its GitHub sign-in and your GitHub figures. Everything else stays.'),
+        h('p', { class: 'st-hint' }, 'To take Paddock’s access back on GitHub as well, remove it from ',
+          h('a', { href: github.manageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'your authorized apps'), '.'),
+      ],
+      confirmLabel: 'Disconnect',
+      danger: true,
+      onConfirm: async () => { github = await api('/api/github/disconnect', {}); },
+    });
+    if (ok) toast('GitHub disconnected.');
+    draw();
+  }
+
+  function githubGroup() {
+    const g = github;
+    const waiting = g && g.signIn && !g.signIn.error;
+    const number = (n) => Number(n).toLocaleString();
+    const year = (f) => [
+      `${f.year}: ${number(f.contributions)} contributions on ${plural(f.activeDays, 'day')}`,
+      f.lastYear > 0 && `${(f.contributions / f.lastYear).toFixed(1)}× ${f.year - 1}`,
+      f.languages.length > 0 && `mostly ${f.languages[0][0]}`,
+    ].filter(Boolean).join(' · ');
+    let body;
+    if (!g) body = h('p', { class: 'st-hint' }, 'Looking…');
+    else if (g.failed) body = h('p', { class: 'st-error' }, g.failed);
+    else if (g.connected) {
+      body = [
+        h('div', { class: 'st-line' },
+          icon('git-branch'), h('strong', {}, `@${g.login}`),
+          h('span', { class: 'st-hint' }, g.connectedAt ? `connected ${since(g.connectedAt)}` : 'connected'),
+          h('span', { class: 'st-spacer' }),
+          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-gh-disconnect', onclick: disconnectGithub }, icon('unplug'), 'Disconnect…')),
+        g.figures ? h('p', { class: 'st-hint' }, year(g.figures))
+          : h('p', { class: 'st-hint' }, g.error ? '' : 'Fetching your year from GitHub…'),
+        g.error && h('p', { class: 'st-hint st-warn' }, `Could not fetch your year: ${g.error}`),
+      ];
+    } else if (waiting) {
+      const until = new Date(g.signIn.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      body = [
+        h('p', { class: 'st-hint' }, 'Enter this code on GitHub, then approve Paddock:'),
+        h('p', { class: 'st-code', 'aria-label': `Code ${g.signIn.userCode.split('').join(' ')}` }, g.signIn.userCode),
+        h('div', { class: 'st-buttons' },
+          h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-gh-open', onclick: openGithub }, icon('copy'), 'Copy code and open GitHub'),
+          h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-cancel', onclick: cancelGithub }, 'Cancel')),
+        h('p', { class: 'st-hint', role: 'status' }, `Waiting for you on GitHub. The code works until ${until}.`),
+      ];
+    } else {
+      body = [
+        g.signIn && g.signIn.error && h('p', { class: 'st-hint st-warn' }, g.signIn.error),
+        !g.signIn && g.signedOut && h('p', { class: 'st-hint st-warn' }, g.signedOut),
+        h('div', { class: 'st-buttons' },
+          h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-gh-connect', onclick: connectGithub }, icon('log-in'), g.signIn ? 'Try again' : 'Connect GitHub…')),
+      ];
+    }
+    return h('section', { class: 'st-group' },
+      h('h4', {}, 'GitHub'),
+      h('p', { class: 'st-hint' }, 'Adds your public GitHub year to your Wrapped, and your name if you join the leaderboard. Paddock asks for no permissions: it sees only what anyone can see on your profile, and it can’t see or change your repositories.'),
+      body);
   }
 
   function accountRow(a) {
