@@ -524,6 +524,7 @@ Paddock is free and open source. If it saves you time, you can help keep it goin
   takes no fee.
 - [Buy Me a Coffee](https://buymeacoffee.com/barathwaj): once, with any card, and no
   account needed.
+- [Ko-fi](https://ko-fi.com/barathwajk): once or monthly, by card or PayPal.
 
 The same links are on the [homepage](https://barath-dev.github.io/paddock/#support), behind
 the **Sponsor** button at the top of this repository, and in **Settings › General** in the
