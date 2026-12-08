@@ -1,5 +1,20 @@
 [
   {
+    "version": "2.9.0",
+    "date": "2026-12-09",
+    "title": "The Player and Simple layouts, teams of sub-agents, and GitHub",
+    "notes": [
+      "Player layout (Settings › Appearance › Layout): projects as playlists, with covers from each project's own logo or art made from its name. The queue lists what needs you, then what is working, and the bar at the bottom always holds the session to open next.",
+      "Usage inside the Player layout: today, the last 7 days, 30 days or 12 months against the stretch before, day by day or as a calendar of the year, when in the week you work, and by project, session, account and model. Every chart has its numbers as a table too.",
+      "Simple layout: one card per project, with what needs you first and one button to open or resume each session, today's tokens and the teams working.",
+      "Teams: Team, in a Claude Code session's details or its right-click menu in Finder, shows the session's sub-agents at work. Add, change or remove members (the agent files in the project's .claude/agents) with a model and a job, and run the team in the background.",
+      "Connect GitHub in Settings › Accounts with a one-time code. Paddock asks for no permissions and keeps only numbers and languages from your public profile, for Wrapped and the leaderboard that come next. The key stays on your computer and is never sent to the page.",
+      "A reload keeps your place: Finder its folder and selected session, Simple its search and opened cards.",
+      "Support Paddock, in Settings › General beside Release notes, opens the ways to support it on Paddock's new homepage. No pop-ups or reminders.",
+      "Fixed: closing a single session from the Finder layout did nothing since 2.5.0."
+    ]
+  },
+  {
     "version": "2.8.0",
     "date": "2026-11-17",
     "title": "Now called Paddock, with Codex sessions beside Claude Code",
