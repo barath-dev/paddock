@@ -1,0 +1,128 @@
+/* Wrapped: the year as a story of slides, each in its own colours. Always dark around the
+   slides, whatever the theme, like a film. The slides' own colours are set by wrapped.js. */
+
+:root { --bg: #0b0b12; --glow: #7209b7; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+  transition: background 0.8s ease;
+}
+h1, h2, p { margin: 0; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+#glow {
+  position: fixed; inset: -20%;
+  background: radial-gradient(closest-side, var(--glow), transparent 70%);
+  opacity: 0.55; filter: blur(40px); pointer-events: none;
+  transition: background 0.8s ease;
+  animation: breathe 9s ease-in-out infinite;
+}
+@keyframes breathe { 50% { transform: scale(1.12) translate(2%, -2%); } }
+#stage { position: fixed; inset: 0; display: grid; place-items: center; }
+#frame { position: relative; width: 400px; height: 710px; transform-origin: center; }
+
+/* A slide: 400 × 710, scaled to the window. */
+.sheet { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.bars { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 4px; z-index: 5; }
+.bars span { position: relative; flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: var(--track); }
+.bars i { position: absolute; inset: 0; width: 0; background: var(--fill); }
+.top { position: absolute; top: 28px; left: 18px; right: 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; z-index: 5; }
+.top em { margin-left: auto; font-style: normal; padding: 3px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.18); font-size: 11px; }
+.abs { position: absolute; }
+.art { position: absolute; inset: 0; }
+
+/* Project covers: the project's own logo, or the art made from its name (art.js). */
+.cover { position: relative; overflow: hidden; flex: none; border-radius: 6px; background: var(--c, #333); }
+.cover > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cover img { position: absolute; inset: 14%; width: 72%; height: 72%; object-fit: contain; }
+.live .spin { animation: art-spin 18s linear infinite; transform-origin: 50px 50px; }
+.live .slide { animation: art-slide 6s linear infinite; }
+.live .slide-back { animation: art-slide 9s linear infinite reverse; }
+.live .pulse { animation: art-pulse 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.live .rise { animation: art-rise 3.2s ease-in-out infinite alternate; }
+.live .breathe { animation: art-breathe 3.6s ease-in-out infinite; }
+.live .twinkle circle:nth-child(3n) { animation: art-twinkle 1.8s ease-in-out infinite; }
+@keyframes art-spin { to { transform: rotate(360deg); } }
+@keyframes art-slide { to { transform: translateX(-50px); } }
+@keyframes art-pulse { 50% { transform: scale(0.8); } }
+@keyframes art-rise { to { transform: translateY(-7px); } }
+@keyframes art-breathe { 50% { transform: scale(1.1); } }
+@keyframes art-twinkle { 50% { opacity: 0.3; } }
+.float { animation: float 8s ease-in-out infinite; }
+@keyframes float { 50% { transform: translate(12px, -16px); } }
+
+/* The controls along the bottom. */
+#hud {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 10;
+  display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 8px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); font-size: 12px; color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+}
+#hud button, .hud-back { border: 0; border-radius: 999px; height: 30px; padding: 0 14px; background: #fff; color: #111; font: inherit; font-weight: 800; cursor: pointer; }
+#hud .icon, .hud-back { width: 30px; padding: 0; background: rgba(255, 255, 255, 0.16); color: #fff; display: inline-grid; place-items: center; text-decoration: none; font-size: 16px; }
+#hud kbd { font: inherit; padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.15); }
+.zone { position: fixed; top: 0; bottom: 0; width: 35%; z-index: 4; cursor: pointer; }
+#prev { left: 0; }
+#next { right: 0; }
+
+/* The wall of project covers behind the title, tilted and drifting; it repeats every two rows, so it loops. */
+.wall-wrap { position: absolute; inset: -35% -60%; perspective: 900px; pointer-events: none; }
+.wall {
+  position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 120px); grid-auto-rows: 120px; gap: 14px;
+  justify-content: center; align-content: center;
+  transform: rotateX(50deg) rotateZ(-24deg); animation: wall 18s linear infinite;
+}
+.wall .cover { border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+@keyframes wall { to { transform: rotateX(50deg) rotateZ(-24deg) translateY(-268px); } }
+.veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(11, 11, 18, 0.15) 0%, rgba(11, 11, 18, 0.55) 38%, rgba(11, 11, 18, 0.92) 68%, #0b0b12 86%); }
+.veil-start { background: radial-gradient(closest-side, rgba(11, 11, 18, 0.82), rgba(11, 11, 18, 0.55) 70%, rgba(11, 11, 18, 0.3)); }
+
+/* The start screen: sound can only start from a click. */
+#start { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #0b0b12; display: grid; place-items: center; }
+.start-back { position: absolute; top: 18px; left: 20px; z-index: 3; color: rgba(255, 255, 255, 0.75); font-size: 14px; font-weight: 700; text-decoration: none; }
+.start-back:hover { color: #fff; }
+.start-body { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 24px; max-width: 640px; }
+.start-body .kicker { font-size: 14px; font-weight: 800; color: #2fd36f; }
+.start-body h1 { font-size: clamp(44px, 7vw, 92px); line-height: 0.95; font-weight: 900; letter-spacing: -0.05em; }
+.start-body p { font-size: 17px; font-weight: 600; color: rgba(255, 255, 255, 0.82); }
+.play-big {
+  position: relative; width: 96px; height: 96px; margin-top: 18px; border: 0; border-radius: 50%;
+  background: #2fd36f; color: #04130a; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 18px 50px rgba(47, 211, 111, 0.35); transition: transform 0.2s, opacity 0.2s;
+}
+.play-big:hover:not(:disabled) { transform: scale(1.06); }
+.play-big:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
+.play-big:not(:disabled)::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 2px solid rgba(47, 211, 111, 0.6); animation: ring 2s ease-out infinite; }
+@keyframes ring { from { transform: scale(0.9); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+.start-body .label { font-size: 15px; font-weight: 800; color: #fff; }
+.start-body .quiet { border: 0; background: none; color: rgba(255, 255, 255, 0.7); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.start-body .quiet:disabled { visibility: hidden; }
+.start-body .fine { margin-top: 18px; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+
+/* Cards to share. */
+#share { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(5, 5, 8, 0.72); backdrop-filter: blur(14px); }
+.share-panel { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 24px; max-width: 100vw; }
+.share-panel h2 { font-size: 28px; font-weight: 900; letter-spacing: -0.02em; }
+.share-cards { display: flex; gap: 18px; align-items: flex-end; }
+.share-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; opacity: 0.62; transition: opacity 0.2s, transform 0.2s; }
+.share-card img { width: min(22vw, 230px); aspect-ratio: 9 / 16; border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.share-card.is-picked { opacity: 1; transform: translateY(-8px) scale(1.04); }
+.share-card.is-picked img { outline: 3px solid #fff; outline-offset: 4px; }
+.share-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.share-actions button { height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.share-actions button.primary { background: #fff; color: #111; }
+.share-note { min-height: 18px; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
+
+@media (max-width: 640px) {
+  #hud-text { display: none; }
+  .share-cards { gap: 10px; }
+  .share-card img { width: 28vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #glow, .float, .live *, .wall, .play-big::after { animation: none !important; }
+}

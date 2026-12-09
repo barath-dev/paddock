@@ -34,6 +34,7 @@ use crate::team;
 use crate::titles;
 use crate::update;
 use crate::util::{err, expand_tilde, log_stamp, now_ms, setting, tilde, Error, Result};
+use crate::wrapped;
 
 pub const HOST: &str = "127.0.0.1";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -70,6 +71,14 @@ const UI: &[(&str, &str, &[u8])] = &[
     ("/player", "text/html; charset=utf-8", include_bytes!("../ui/player.html")),
     ("/player.js", "text/javascript; charset=utf-8", include_bytes!("../ui/player.js")),
     ("/player.css", "text/css; charset=utf-8", include_bytes!("../ui/player.css")),
+    // Wrapped: the year as a story, with its own sound and cards to share.
+    ("/wrapped", "text/html; charset=utf-8", include_bytes!("../ui/wrapped.html")),
+    ("/wrapped.js", "text/javascript; charset=utf-8", include_bytes!("../ui/wrapped.js")),
+    ("/wrapped.css", "text/css; charset=utf-8", include_bytes!("../ui/wrapped.css")),
+    ("/wrapped-sound.js", "text/javascript; charset=utf-8", include_bytes!("../ui/wrapped-sound.js")),
+    ("/wrapped-share.js", "text/javascript; charset=utf-8", include_bytes!("../ui/wrapped-share.js")),
+    // The covers made from a project's name, shared by the Player and Wrapped.
+    ("/art.js", "text/javascript; charset=utf-8", include_bytes!("../ui/art.js")),
     ("/team", "text/html; charset=utf-8", include_bytes!("../ui/team.html")),
     ("/team.js", "text/javascript; charset=utf-8", include_bytes!("../ui/team.js")),
     ("/team.css", "text/css; charset=utf-8", include_bytes!("../ui/team.css")),
@@ -283,6 +292,10 @@ impl App {
         let accounts = accounts::load_accounts(false)?;
         let all = history::history_items()?;
         let loops = loops::assess_all(&all);
+        // Keep each conversation's totals for Wrapped, before Claude Code deletes old transcripts.
+        if let Err(e) = wrapped::keep(&all, &loops) {
+            eprintln!("{} Wrapped could not keep this year's conversations: {e}", log_stamp());
+        }
         let items: Vec<Value> = all
             .iter()
             .zip(loops)
@@ -366,6 +379,23 @@ impl App {
         }
         found.sort_by_key(|(total, _)| std::cmp::Reverse(*total));
         Ok(json!({ "sessions": found.into_iter().take(50).map(|(_, row)| row).collect::<Vec<_>>() }))
+    }
+
+    /// Wrapped: the year between two hours (hours since 1970, UTC), which the page gives
+    /// for its own year. `?from=<hour>&to=<hour>`.
+    fn wrapped(&self, query: &str) -> Result<Value> {
+        let hour = |name: &str| {
+            query.split('&').find_map(|pair| pair.strip_prefix(name).and_then(|rest| rest.strip_prefix('='))).and_then(|v| v.parse::<i64>().ok())
+        };
+        let (Some(from), Some(to)) = (hour("from"), hour("to")) else {
+            return err("Missing 'from' and 'to': hours since 1970, UTC.");
+        };
+        if to <= from || to - from > 24 * 400 {
+            return err("'from' and 'to' must be at most a year apart, 'to' after 'from'.");
+        }
+        let all = history::history_items()?;
+        let loops = loops::assess_all(&all);
+        wrapped::year(&all, &loops, from, to)
     }
 
     /// The folder an open session runs in, as Claude Code reports it.
@@ -755,6 +785,7 @@ fn static_file(path: &str) -> Option<(&'static str, Vec<u8>)> {
             "/team" => "team.html",
             "/simple" => "simple.html",
             "/player" => "player.html",
+            "/wrapped" => "wrapped.html",
             _ => &path[1..],
         };
         if let Ok(bytes) = fs::read(PathBuf::from(dir).join(name)) {
@@ -806,6 +837,7 @@ fn handle(app: &App, mut request: Request) {
             "/api/history" => app.history(),
             "/api/usage" => app.usage(),
             "/api/usage/sessions" => app.usage_sessions(&query),
+            "/api/wrapped" => app.wrapped(&query),
             "/api/team" => app.team(&query),
             "/api/teams" => app.teams(),
             "/api/diagnostics" => Ok(report::diagnostics()),

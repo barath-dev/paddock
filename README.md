@@ -97,9 +97,9 @@ release notes. It shows once per update; **Got it** or Esc closes it.
 ## Connecting GitHub
 
 **Settings › Accounts › GitHub** connects your GitHub account. Settings then shows a line
-about your public GitHub year (contributions, against last year, your main language). It is
-there for the year in review (Wrapped), coming next, and for your name on a leaderboard if
-you choose to join one.
+about your public GitHub year (contributions, against last year, your main language).
+[Wrapped](#wrapped) shows your contributions against last year, and it is there for your
+name on a leaderboard if you choose to join one.
 
 - **Connect GitHub…** shows a code. **Copy code and open GitHub** copies it and opens
   github.com, where you paste it and approve Paddock. The page connects by itself.
@@ -255,6 +255,37 @@ page then opens on it (`/player`). It has a dark look and a light one, following
 
 The templates and primary colour from Settings apply here as on the other layouts.
 
+### Wrapped
+
+Your year with Claude Code and Codex as a story of slides that play by themselves, with
+sound. Open it from **Wrapped** in the Player layout's menu or the Finder layout's sidebar
+(`/wrapped`); in December and January it is on the Player's Home too. In January it shows
+the year just gone.
+
+- **The slides**: the year's tokens and your biggest month; the days you used it and your
+  longest streak; your top projects with their covers; the commits Claude co-wrote; your
+  model of the year; when in the day and week you work; the words you typed most; and a
+  persona with the year at a glance.
+- **Play with sound**, or **watch without sound**. The sound is made in the page as it
+  plays; nothing is downloaded. Space pauses, ← and → step, M mutes, R plays it again.
+- **Share** (S, or ↗) draws three cards at 1080 × 1920 to post: your numbers, your top
+  projects and your persona. **Save image**, **Copy image**, or **Share…** where the
+  browser offers it. The cards are made in the page and nothing is uploaded.
+- **Words**: the words you typed most, counted on this computer from the start of each
+  prompt, leaving out paths, code and common words.
+- **Commits**: `git log` in the git repositories your sessions ran in, only read: your
+  commits this year (by your `user.email` there), the ones with Claude Code's
+  `Co-Authored-By: Claude` line or its "Generated with Claude Code" note, and the lines they
+  added. Worktrees of one repository count once.
+- **GitHub**, when you have [connected it](#connecting-github): your contributions against
+  last year.
+- **Kept for the whole year**: Claude Code deletes a conversation 30 days after it was
+  last used, so each time the page reads your history Paddock keeps each conversation's
+  totals in `wrapped.json`: its tokens by the hour and by model, its folder and title, how
+  many prompts and the words typed most in it. Never the prompts themselves. The first
+  Wrapped starts with the oldest conversation still on your computer; from then on, none
+  are lost. Conversations are kept for two years.
+
 ### Every layout
 
 - **Rename** a session with the pencil on its row, by double-clicking its name, or with
@@ -333,6 +364,8 @@ have a dashed outline. Working teams come first. It updates every few seconds, a
 - Its own records are rewritten in place with the previous version kept as `<file>.bak`.
 - It talks to GitHub only to check for updates and, if you connect GitHub, to read your
   public profile. It never sends your sessions, prompts or folders anywhere.
+- Wrapped reads your project folders' git history with `git log` and never changes a
+  repository.
 
 The only files it removes are its own launchers: its pid file, a command link it created
 when you change the command name, and on Windows the `claude-<name>.cmd` or
@@ -414,6 +447,7 @@ In the settings folder above:
 | `update.json` | The last update check, and the last update installed (for What's new). |
 | `github.json` | The GitHub sign-in, if you connected GitHub (readable only by you). |
 | `github-stats.json` | Your public GitHub year as numbers and languages, read once a day. |
+| `wrapped.json` | Each conversation's totals for Wrapped, kept after Claude Code deletes its transcript: tokens by the hour and by model, folder, title, prompt count and its most-typed words, never the prompts. Kept for two years. |
 
 `idleMinutes` in `config.json` sets how long the server waits with no page open before it
 stops; `0` keeps it running until you stop it.

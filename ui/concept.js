@@ -50,7 +50,7 @@ const ART = {
 };
 // Sidebar and toolbar icons, from icons.js, by what they stand for here.
 const GLYPHS = {
-  recents: 'clock', needs: 'bell', loops: 'rotate-ccw', open: 'circle-play', teams: 'users', usage: 'chart-column', home: 'house', all: 'folders', folder: 'folder',
+  recents: 'clock', needs: 'bell', loops: 'rotate-ccw', open: 'circle-play', teams: 'users', usage: 'chart-column', wrapped: 'gift', home: 'house', all: 'folders', folder: 'folder',
   icons: 'layout-grid', list: 'list', columns: 'columns-3', back: 'chevron-left', forward: 'chevron-right', search: 'search', settings: 'settings',
 };
 const glyph = (name) => {
@@ -460,6 +460,8 @@ function renderSidebar() {
     // Counts the teams working now; its view also shows the ones that worked today.
     sbItem({ place: { kind: 'teams' }, icon: 'teams', label: 'Teams', count: S.teams ? S.teams.filter(teamWorking).length : null, hot: true }),
     sbItem({ place: { kind: 'usage' }, icon: 'usage', label: 'Usage' }),
+    // Its own page: this year's, or last year's in January.
+    h('a', { class: 'sb-item', href: new Date().getMonth() === 0 ? `/wrapped?year=${new Date().getFullYear() - 1}` : '/wrapped' }, glyph('wrapped'), h('span', { class: 'sb-name' }, 'Wrapped')),
     h('div', { class: 'sb-head' }, 'Favourites'),
     home && sbItem({ place: { kind: 'folder', id: home }, icon: 'home', label: 'Home' }),
     sbItem({ place: { kind: 'folder', id: '' }, icon: 'all', label: 'All folders' }),

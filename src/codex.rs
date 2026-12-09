@@ -395,7 +395,7 @@ pub fn index_rollout(path: &Path) -> Entry {
     // A side conversation opened and left without a word is no conversation of its own.
     entry.hidden = entry.hidden || (side && entry.prompts == 0);
     entry.title = entry.first_prompt.as_deref().map(|p| p.chars().take(80).collect()).filter(|p: &String| !p.is_empty());
-    entry.prompt_text = typed.join("\n");
+    history::finish_prompts(&mut entry, &typed);
     entry.work = work.finish();
     entry
 }
