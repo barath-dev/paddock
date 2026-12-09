@@ -32,6 +32,7 @@ mod titles;
 mod tools;
 mod update;
 mod util;
+mod wrapped;
 
 fn main() {
     std::process::exit(cli::main());

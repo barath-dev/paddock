@@ -51,12 +51,15 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `src/team.rs` | Teams of sub-agents |
 | `src/cli.rs` | The `paddock` command line |
 | `src/github.rs` | Connecting GitHub (device flow, no permissions) and the public year it reads |
+| `src/wrapped.rs` | Wrapped: each conversation's totals kept in `wrapped.json`, the year's figures, and `git log` in the project folders |
 | `src/update.rs` | Updating itself from GitHub releases |
 | `src/os/` | Everything that differs between macOS, Linux and Windows |
 | `ui/app.js` | The Classic layout (`/`) |
 | `ui/concept.js` | The Finder layout (`/finder`), including the Usage view |
 | `ui/simple.js` | The Simple layout (`/simple`) |
 | `ui/player.js` | The Player layout (`/player`) |
+| `ui/wrapped.js` | Wrapped (`/wrapped`): the slides and the film; `wrapped-sound.js` makes its sound, `wrapped-share.js` its cards |
+| `ui/art.js` | The covers made from a project's name, for the Player layout and Wrapped |
 | `ui/sky.js` | The 3D usage model, drawn on a canvas |
 | `ui/settings.js` | The Settings window, shared by every layout |
 | `site/` | The homepage, published to GitHub Pages by `.github/workflows/pages.yml` when it changes on main |

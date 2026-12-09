@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Wrapped · Paddock</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/wrapped.css">
+  <script src="/art.js" defer></script>
+  <script src="/wrapped-sound.js" defer></script>
+  <script src="/wrapped-share.js" defer></script>
+  <script src="/wrapped.js" defer></script>
+</head>
+<body>
+  <div id="glow" aria-hidden="true"></div>
+  <div class="zone" id="prev" aria-hidden="true"></div>
+  <div class="zone" id="next" aria-hidden="true"></div>
+  <main id="stage" aria-live="polite"><div id="frame"></div></main>
+
+  <div id="hud" hidden>
+    <a class="hud-back" id="back" href="/player" aria-label="Back to Paddock" title="Back to Paddock">×</a>
+    <span id="hud-text"></span>
+    <button type="button" class="icon" id="mute" aria-label="Sound off" title="Sound (M)">♪</button>
+    <button type="button" class="icon" id="share-open" aria-label="Share" title="Share (S)">↗</button>
+    <button type="button" id="play">Pause</button>
+  </div>
+
+  <div id="start">
+    <div class="wall-wrap" id="start-wall" aria-hidden="true"></div>
+    <div class="veil veil-start"></div>
+    <a class="start-back" href="/player">← Paddock</a>
+    <div class="start-body">
+      <span class="kicker">Paddock</span>
+      <h1 id="start-title">Your Wrapped</h1>
+      <p id="start-sub">Working out your year…</p>
+      <button type="button" class="play-big" id="start-play" aria-label="Play with sound" disabled><svg width="38" height="38" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+      <span class="label" id="start-label">Play with sound</span>
+      <button type="button" class="quiet" id="start-quiet" disabled>or watch without sound</button>
+      <span class="fine" id="start-fine">About a minute. Made on this computer from your sessions; nothing is sent anywhere.</span>
+    </div>
+  </div>
+
+  <div id="share" hidden role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="share-panel">
+      <h2 id="share-title">Share your Wrapped</h2>
+      <div class="share-cards"></div>
+      <div class="share-actions">
+        <button type="button" class="primary" data-share="download">Save image</button>
+        <button type="button" data-share="copy">Copy image</button>
+        <button type="button" data-share="native" hidden>Share…</button>
+        <button type="button" data-share="close">Close</button>
+      </div>
+      <p class="share-note" aria-live="polite"></p>
+    </div>
+  </div>
+</body>
+</html>

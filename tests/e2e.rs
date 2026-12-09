@@ -714,6 +714,63 @@ fn usage_by_session_for_a_day() {
 }
 
 #[test]
+fn wrapped_keeps_the_year_after_transcripts_are_gone() {
+    let mut m = Machine::new("wrapped", 47826);
+    let project = m.account("work").join("projects").join("-work-app");
+    fs::create_dir_all(&project).unwrap();
+    let session_id = "aaaa0005-3333-4444-5555-666677778888";
+    let prompt = |at: &str, text: &str| {
+        format!(r#"{{"type":"user","cwd":"/work/app","timestamp":"{at}","message":{{"role":"user","content":"{text}"}}}}"#)
+    };
+    let reply = |id: &str, at: &str, out: u64| {
+        format!(r#"{{"type":"assistant","timestamp":"{at}","message":{{"model":"claude-opus-5-5","id":"{id}","usage":{{"input_tokens":1,"output_tokens":{out},"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}}}}"#)
+    };
+    let transcript = [
+        prompt("2026-11-10T06:20:00.000Z", "commit the login fix and push"),
+        reply("msg_1", "2026-11-10T06:30:00.000Z", 100),
+        prompt("2026-11-11T06:20:00.000Z", "commit again [Image #1]"),
+        reply("msg_2", "2026-11-11T06:30:00.000Z", 900),
+    ];
+    let file = project.join(format!("{session_id}.jsonl"));
+    fs::write(&file, transcript.join("\n")).unwrap();
+    m.seal();
+
+    assert!(m.run(&["--no-open"]).status.success());
+    let token = m.token();
+    // 2026-01-01 00:00 UTC is hour 490896, 2027-01-01 hour 499656.
+    let year = |m: &Machine, from: u32, to: u32| {
+        let (status, body) = m.get(&format!("/api/wrapped?from={from}&to={to}"), Some(&token), None);
+        assert_eq!(status, 200, "{body}");
+        serde_json::from_str::<Value>(&body).unwrap()
+    };
+    let first = year(&m, 490896, 499656);
+    assert_eq!(first["conversations"], 1, "{first}");
+    assert_eq!(first["prompts"], 2);
+    assert_eq!(first["images"], 1, "a pasted picture");
+    assert_eq!(first["words"][0], json!({ "word": "commit", "count": 2 }));
+    assert_eq!(first["projects"][0]["name"], "app");
+    assert_eq!(first["models"][0]["id"], "claude-opus-5-5");
+    assert_eq!(first["hours"].as_array().unwrap().len(), 2, "two hours with tokens");
+    assert_eq!(first["git"], Value::Null, "the folder is not in a git repository");
+    assert_eq!(first["github"], Value::Null, "GitHub is not connected");
+    assert!(m.state.join("wrapped.json").is_file());
+
+    // Claude Code deletes a transcript a month after it was last used; Wrapped still has it.
+    fs::remove_file(&file).unwrap();
+    m.seal();
+    let (_, body) = m.get("/api/history", Some(&token), None);
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["items"], json!([]));
+    let after = year(&m, 490896, 499656);
+    assert_eq!(after["conversations"], 1, "{after}");
+    assert_eq!(after["hours"], first["hours"]);
+    assert_eq!(after["words"], first["words"]);
+
+    assert_eq!(year(&m, 482136, 490896)["conversations"], 0, "none of it was in 2025");
+    assert_eq!(m.get("/api/wrapped", Some(&token), None).0, 400, "the year is required");
+    assert_eq!(m.get("/api/wrapped?from=490896&to=499656", None, None).0, 401, "and the key");
+}
+
+#[test]
 fn open_in_editor() {
     let mut m = Machine::new("editor", 47814);
     // A stand-in editor on PATH: the fake claude, which writes down every call.

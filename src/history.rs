@@ -19,12 +19,13 @@ use crate::store::{self, state_file};
 use crate::titles::Titles;
 use crate::tools::Tool;
 use crate::util::{iso_to_ms, path_str, squash, Error, Result};
+use crate::wrapped;
 
 const PREVIEW_CHARS: usize = 300;
 /// The tools whose use says what work was done: commands run and files edited.
 const WORK_TOOLS: [&[u8]; 4] = [b"\"name\":\"Bash\"", b"\"name\":\"Edit\"", b"\"name\":\"Write\"", b"\"name\":\"MultiEdit\""];
 /// Raise when `Entry` gains something old cache entries do not have.
-const CACHE_VERSION: u32 = 7;
+const CACHE_VERSION: u32 = 8;
 /// How many prompts are kept for searching: this many from each end of a conversation.
 const SEARCH_PROMPTS: usize = 20;
 const ARTIFACT_URLS: [&str; 2] = ["https://claude.ai/artifact/", "https://claude.ai/code/artifact/"];
@@ -73,6 +74,13 @@ pub struct Entry {
     pub last_prompts: Vec<String>,
     /// What the person typed, one prompt to a line, for the page's search.
     pub prompt_text: String,
+    /// The words typed most, most first, for Wrapped (see wrapped.rs).
+    pub words: Vec<(String, u32)>,
+    /// Screenshots and other pictures pasted into prompts.
+    pub images: u32,
+    /// Every word typed, while the transcript is read.
+    #[serde(skip)]
+    pub counting: BTreeMap<String, u32>,
     pub artifacts: Vec<Artifact>,
     pub tokens: Tokens,
     /// Tokens by the hour they were used in (hours since 1970, UTC), for the usage view.
@@ -100,7 +108,7 @@ struct Cached {
     entry: Entry,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItem {
     pub account: String,
@@ -124,6 +132,10 @@ pub struct HistoryItem {
     pub last_prompts: Vec<String>,
     #[serde(skip)]
     pub prompt_text: String,
+    #[serde(skip)]
+    pub words: Vec<(String, u32)>,
+    #[serde(skip)]
+    pub images: u32,
     pub artifacts: Vec<Artifact>,
     /// With its sub-agents'.
     pub tokens: Tokens,
@@ -267,6 +279,7 @@ pub fn note_tokens(entry: &mut Entry, model: &str, used: &Tokens, at: Option<i64
 /// Note one prompt the person typed. `typed` keeps what is searched: how a long
 /// conversation began and where it got to.
 pub fn note_prompt(entry: &mut Entry, typed: &mut Vec<String>, prompt: &str) {
+    entry.images += wrapped::note_words(&mut entry.counting, prompt);
     let prompt = truncate(prompt, PREVIEW_CHARS);
     entry.prompts += 1;
     if entry.first_prompt.is_none() {
@@ -392,9 +405,15 @@ pub fn index_transcript(path: &Path) -> Entry {
     let custom = custom.filter(|t| t != "Untitled session");
     let from_prompt = entry.first_prompt.as_deref().map(|p| truncate(p, 80)).filter(|p| !p.is_empty());
     entry.title = custom.or(ai).or(agent).or(from_prompt);
-    entry.prompt_text = typed.join("\n");
+    finish_prompts(&mut entry, &typed);
     entry.work = work.finish();
     entry
+}
+
+/// Once the whole transcript is read: the prompts kept for search, and the words typed most.
+pub fn finish_prompts(entry: &mut Entry, typed: &[String]) {
+    entry.prompt_text = typed.join("\n");
+    entry.words = wrapped::top_words(std::mem::take(&mut entry.counting), wrapped::WORDS_KEPT);
 }
 
 static INDEXING: Mutex<()> = Mutex::new(());
@@ -472,6 +491,8 @@ pub fn history_items() -> Result<Vec<HistoryItem>> {
                 first_prompt: entry.first_prompt.clone(),
                 last_prompts: entry.last_prompts.clone(),
                 prompt_text: entry.prompt_text.clone(),
+                words: entry.words.clone(),
+                images: entry.images,
                 artifacts: entry.artifacts.clone(),
                 tokens: entry.tokens,
                 own_tokens: entry.tokens,
