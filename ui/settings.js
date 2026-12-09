@@ -681,7 +681,7 @@
   const REPO_URL = 'https://github.com/barath-dev/paddock';
   // The homepage's list of ways to support Paddock: one address, so the list can change
   // without a new version.
-  const SUPPORT_URL = 'https://barath-dev.github.io/paddock/#support';
+  const SUPPORT_URL = 'https://paddockcli.com/#support';
   let version = null;         // the server's, from /api/state
   let update = null;          // its update status, from /api/state
   const errors = [];          // the last few error messages shown, for a report
