@@ -2,7 +2,7 @@
 
 **Every Claude Code and Codex session on your machine, in one place.**
 
-[Homepage](https://barath-dev.github.io/paddock/) · [Install](#install) · [Release notes](https://github.com/barath-dev/paddock/releases) · [Support Paddock](#support-paddock)
+[Homepage](https://paddockcli.com/) · [Install](#install) · [Release notes](https://github.com/barath-dev/paddock/releases) · [Support Paddock](#support-paddock)
 
 Paddock was called cc-sessions until 2.8. An install from before moves over by itself the
 first time the new version runs, and the `cc-sessions` command keeps working.
@@ -560,7 +560,7 @@ Paddock is free and open source. If it saves you time, you can help keep it goin
   account needed.
 - [Ko-fi](https://ko-fi.com/barathwajk): once or monthly, by card or PayPal.
 
-The same links are on the [homepage](https://barath-dev.github.io/paddock/#support), behind
+The same links are on the [homepage](https://paddockcli.com/#support), behind
 the **Sponsor** button at the top of this repository, and in **Settings › General** in the
 page.
 

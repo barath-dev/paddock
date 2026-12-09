@@ -1,7 +1,8 @@
 name: Homepage
 
-# Publishes site/ to GitHub Pages (https://barath-dev.github.io/paddock/) when it changes
-# on main. Pages has to be set to "GitHub Actions" once, in the repository's settings.
+# Publishes site/ to GitHub Pages at https://paddockcli.com when it changes on main. Pages
+# has to be set to "GitHub Actions" once, in the repository's settings, and the domain is
+# set there too: with a workflow, Pages ignores a CNAME file.
 on:
   push:
     branches: [main]
