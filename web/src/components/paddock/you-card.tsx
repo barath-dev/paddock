@@ -39,6 +39,7 @@ export function YourPlace({
   by,
   onShare,
   onNotYou,
+  theirs = false,
 }: {
   me: Person;
   data: Index;
@@ -46,19 +47,21 @@ export function YourPlace({
   onShare?: () => void;
   /** Picked on this page with "This is me": a way to take it back. */
   onNotYou?: () => void;
+  /** Someone else's place, from the link they shared: no "You", nothing to share. */
+  theirs?: boolean;
 }) {
   const top = topShare(me.place, data.people);
   // The only one so far: no share to be ahead of, and you are the middle.
   const alone = data.people <= 1;
   return (
-    <section aria-label="Your place" data-login={me.login} className="flex flex-col gap-5 rounded-3xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
+    <section aria-label={theirs ? `@${me.login}'s place` : "Your place"} data-login={me.login} className="flex flex-col gap-5 rounded-3xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
       <div className="flex items-center gap-3">
         <PersonAvatar login={me.login} photo size="md" />
         <div className="min-w-0">
           <Profile login={me.login} />
-          <p className="text-caption-1-regular text-text-secondary">Shown on the leaderboard</p>
+          <p className="text-caption-1-regular text-text-secondary">{theirs ? "Shared their place with you" : "Shown on the leaderboard"}</p>
         </div>
-        <YouTag />
+        {!theirs && <YouTag />}
       </div>
 
       <div className="flex items-end justify-between gap-4">
