@@ -1,0 +1,70 @@
+---
+// A personal link, paddockcli.com/u/<login>/, for everyone shown on this year's leaderboard. Its
+// preview (LinkedIn, WhatsApp, Slack…) is their own 3D card, drawn at build time by
+// scripts/render-cards.mjs, and opening it goes to the leaderboard with their row picked. The
+// people come from the snapshot scripts/fetch-index.mjs takes (`npm run build:live`, on a
+// schedule in .github/workflows/pages.yml); without one, there are no such pages.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { tok, type Index, type Person } from '@/components/paddock/data';
+
+export function getStaticPaths() {
+  let index: Index;
+  try {
+    index = JSON.parse(readFileSync('.cards/index.json', 'utf8'));
+  } catch {
+    return [];
+  }
+  return index.leaderboard
+    .filter((p) => /^[A-Za-z0-9-]{1,39}$/.test(p.login))
+    .map((p) => ({ params: { login: p.login.toLowerCase() }, props: { p, people: index.people, year: index.year } }));
+}
+
+const { p, people, year } = Astro.props as { p: Person; people: number; year: number };
+const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
+const url = `https://paddockcli.com/u/${p.login.toLowerCase()}/`;
+const board = `/leaderboard/?you=${encodeURIComponent(p.login)}`;
+const title = `@${p.login} is #${p.place} of ${people.toLocaleString('en-GB')} on the ${year} AI leaderboard`;
+const description = `${tok(p.tokens)} tokens, ${count(p.days, 'day', 'days')} used, a streak of ${count(p.streak, 'day', 'days')} and ${count(p.claudeCommits, 'commit', 'commits')} with Claude in ${year}. Claude Code and Codex, ranked on paddockcli.com.`;
+// A new picture address whenever the card changes, so previews don't keep an old one.
+const version = createHash('sha256').update(JSON.stringify([p.login, p.place, p.tokens, p.days, p.streak, p.claudeCommits, people, year])).digest('hex').slice(0, 10);
+const image = `${url}card.jpg?v=${version}`;
+const alt = `@${p.login}'s card: #${p.place} on the ${year} AI leaderboard, ${tok(p.tokens)} tokens`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Paddock" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="theme-color" content="#ececef" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- People go straight on to the leaderboard; the previews read the tags above. -->
+    <script is:inline define:vars={{ board }}>location.replace(board);</script>
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-content: center; gap: 16px; padding: 16px; background: #ececef; font: 500 16px/1.4 system-ui, sans-serif; text-align: center; }
+      img { width: min(600px, 100%); height: auto; border-radius: 16px; }
+      a { color: #0f766e; }
+    </style>
+  </head>
+  <body>
+    <a href={board}><img src={`card.jpg?v=${version}`} width="1200" height="630" alt={alt} /></a>
+    <p><a href={board}>See @{p.login} on the leaderboard</a></p>
+  </body>
+</html>

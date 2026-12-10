@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:live": "node scripts/fetch-index.mjs && astro build && node scripts/render-cards.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
