@@ -89,6 +89,10 @@ jobs:
           printf '%s\n' "${{ secrets.PADDOCK_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh root@"$VPS_HOST" 'install -d -m 700 /opt/paddock'
+          # The GitHub App's client secret, for signing in on the web, over SSH's input into a
+          # root-only file: never on a command line, in the repository or in this log.
+          printf '%s' "${{ secrets.PADDOCK_GITHUB_CLIENT_SECRET }}" | ssh root@"$VPS_HOST" \
+            'umask 077; s=$(cat); if [ -n "$s" ]; then printf "GITHUB_CLIENT_SECRET=%s\n" "$s" > /opt/paddock/github.env; fi; touch /opt/paddock/github.env'
           scp index/deploy/docker-compose.yml index/deploy/deploy.sh root@"$VPS_HOST":/opt/paddock/
           ssh root@"$VPS_HOST" \
             "INDEX_IMAGE='$IMAGE:${{ github.sha }}' GHCR_USER='${{ github.actor }}' GHCR_TOKEN='${{ secrets.GITHUB_TOKEN }}' bash /opt/paddock/deploy.sh"

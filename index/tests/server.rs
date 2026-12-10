@@ -37,7 +37,10 @@ fn github() {
 }
 
 fn call(method: &str, path: &str, from: &str, body: Option<Value>) -> (u16, Value) {
-    let url = format!("http://127.0.0.1:{PORT}{path}");
+    let url = match path.strip_prefix(':') {
+        Some(rest) => format!("http://127.0.0.1:{rest}"),
+        None => format!("http://127.0.0.1:{PORT}{path}"),
+    };
     let request = ureq::request(method, &url).set("X-Forwarded-For", from).timeout(Duration::from_secs(10));
     let result = match body {
         Some(b) => request.send_string(&b.to_string()),
@@ -155,3 +158,111 @@ fn joins_places_shows_and_forgets() {
     );
 }
 
+
+/// Signing in with GitHub on the web: the server sends the browser to GitHub with PKCE, turns
+/// the code into a key with the client secret, hands Paddock a one-time ticket, and renews.
+#[test]
+fn signs_in_with_github_on_the_web() {
+    use sha2::{Digest, Sha256};
+    use std::sync::{Arc, Mutex};
+    const WEB_PORT: u16 = 47883;
+    const FAKE_GITHUB: u16 = 47884;
+    let Ok(db) = std::env::var("PADDOCK_INDEX_TEST_DB") else {
+        eprintln!("PADDOCK_INDEX_TEST_DB is not set: skipping the sign-in test.");
+        return;
+    };
+    // GitHub's token endpoint: the code only with the secret and the verifier that matches the
+    // challenge the browser was sent with; a refresh only with the secret.
+    let challenge: Arc<Mutex<String>> = Arc::default();
+    let expected = Arc::clone(&challenge);
+    let github = tiny_http::Server::http(("127.0.0.1", FAKE_GITHUB)).unwrap();
+    thread::spawn(move || {
+        for mut request in github.incoming_requests() {
+            let mut body = String::new();
+            let _ = request.as_reader().read_to_string(&mut body);
+            let field = |name: &str| body.split('&').find_map(|p| p.strip_prefix(&format!("{name}="))).unwrap_or("").to_string();
+            let b64 = |bytes: &[u8]| {
+                const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+                bytes.chunks(3).flat_map(|c| {
+                    let n = c.iter().enumerate().fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
+                    (0..=c.len()).map(move |i| A[(n >> (18 - 6 * i)) as usize & 63] as char)
+                }).collect::<String>()
+            };
+            let answer = if field("client_secret") != "test-secret" {
+                json!({ "error": "incorrect_client_credentials" })
+            } else if field("grant_type") == "refresh_token" {
+                if field("refresh_token") == "ghr_web" { json!({ "access_token": "ghu_new", "expires_in": 28800, "refresh_token": "ghr_new", "refresh_token_expires_in": 15897600, "token_type": "bearer", "scope": "" }) } else { json!({ "error": "bad_refresh_token" }) }
+            } else if field("code") == "good-code" && b64(&Sha256::digest(field("code_verifier").as_bytes())) == *expected.lock().unwrap() {
+                json!({ "access_token": "ghu_web", "expires_in": 28800, "refresh_token": "ghr_web", "refresh_token_expires_in": 15897600, "token_type": "bearer", "scope": "" })
+            } else {
+                json!({ "error": "bad_verification_code" })
+            };
+            let _ = request.respond(tiny_http::Response::from_string(answer.to_string()));
+        }
+    });
+    let _server = Running(
+        Command::new(env!("CARGO_BIN_EXE_paddock-index"))
+            .env("DATABASE_URL", &db)
+            .env("PORT", WEB_PORT.to_string())
+            .env("GITHUB_CLIENT_SECRET", "test-secret")
+            .env("GITHUB_WEB", format!("http://127.0.0.1:{FAKE_GITHUB}"))
+            .env("PUBLIC_URL", format!("http://127.0.0.1:{WEB_PORT}"))
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let start = Instant::now();
+    while TcpStream::connect(("127.0.0.1", WEB_PORT)).is_err() {
+        assert!(start.elapsed() < Duration::from_secs(20), "the server started");
+        thread::sleep(Duration::from_millis(100));
+    }
+    // A browser that does not follow redirects, so each step can be looked at.
+    let browser = ureq::AgentBuilder::new().redirects(0).build();
+    let get = |path: &str| {
+        let r = match browser.get(&format!("http://127.0.0.1:{WEB_PORT}{path}")).call() {
+            Ok(r) => r,
+            Err(ureq::Error::Status(_, r)) => r,
+            Err(e) => panic!("{path}: {e}"),
+        };
+        (r.status(), r.header("Location").unwrap_or("").to_string())
+    };
+    let param = |url: &str, name: &str| url.split(['?', '&']).find_map(|p| p.strip_prefix(&format!("{name}="))).unwrap_or("").to_string();
+    let paddock_state = "p".repeat(43);
+
+    // Paddock opens the browser here; it goes on to GitHub with a challenge.
+    let (status, to) = get(&format!("/auth/github?state={paddock_state}&port=4777"));
+    assert_eq!(status, 302);
+    assert!(to.starts_with(&format!("http://127.0.0.1:{FAKE_GITHUB}/login/oauth/authorize?client_id=Iv23li2utAKPiOEALNi0&redirect_uri=http%3A%2F%2F127.0.0.1%3A{WEB_PORT}%2Fauth%2Fcallback")), "{to}");
+    *challenge.lock().unwrap() = param(&to, "code_challenge");
+    let github_state = param(&to, "state");
+    assert_ne!(github_state, paddock_state, "GitHub never sees Paddock's own state");
+
+    // GitHub sends the browser back; the key is made and Paddock gets a ticket, not the key.
+    let (status, to) = get(&format!("/auth/callback?code=good-code&state={github_state}"));
+    assert_eq!(status, 302);
+    assert!(to.starts_with(&format!("http://127.0.0.1:4777/github/signed-in?state={paddock_state}&ticket=")), "{to}");
+    assert!(!to.contains("ghu_"), "the key is never in an address");
+    let ticket = param(&to, "ticket");
+    assert_eq!(get(&format!("/auth/callback?code=good-code&state={github_state}")).0, 400, "a state is used once");
+
+    // Paddock redeems the ticket: once, and only with its own state.
+    assert_eq!(call("POST", &format!(":{WEB_PORT}/auth/redeem"), "10.1.0.1", Some(json!({ "ticket": ticket, "state": "q".repeat(43) }))).0, 400);
+    let (_, to) = get(&format!("/auth/github?state={paddock_state}&port=4777"));
+    *challenge.lock().unwrap() = param(&to, "code_challenge");
+    let (_, to) = get(&format!("/auth/callback?code=good-code&state={}", param(&to, "state")));
+    let ticket = param(&to, "ticket");
+    let (status, key) = call("POST", &format!(":{WEB_PORT}/auth/redeem"), "10.1.0.1", Some(json!({ "ticket": ticket, "state": paddock_state })));
+    assert_eq!((status, key["access_token"].clone(), key["refresh_token"].clone()), (200, json!("ghu_web"), json!("ghr_web")));
+    assert_eq!(call("POST", &format!(":{WEB_PORT}/auth/redeem"), "10.1.0.1", Some(json!({ "ticket": ticket, "state": paddock_state }))).0, 400, "once");
+
+    // Cancelled on GitHub: back to Paddock, saying so.
+    let (_, to) = get(&format!("/auth/github?state={paddock_state}&port=4777"));
+    let (_, to) = get(&format!("/auth/callback?error=access_denied&state={}", param(&to, "state")));
+    assert_eq!(to, format!("http://127.0.0.1:4777/github/signed-in?state={paddock_state}&error=denied"));
+
+    // Renewing a key made this way needs the secret, so it comes here too.
+    let (status, key) = call("POST", &format!(":{WEB_PORT}/auth/refresh"), "10.1.0.2", Some(json!({ "refreshToken": "ghr_web" })));
+    assert_eq!((status, key["access_token"].clone()), (200, json!("ghu_new")));
+    let (status, why) = call("POST", &format!(":{WEB_PORT}/auth/refresh"), "10.1.0.2", Some(json!({ "refreshToken": "stale" })));
+    assert_eq!((status, why["error"].clone()), (400, json!("bad_refresh_token")));
+}

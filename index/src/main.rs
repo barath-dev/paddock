@@ -11,10 +11,17 @@
 //!   GET  /v1/index?year=    how many joined, the middle of each measure, the leaderboard
 //!   POST /v1/me             a computer's year in; its place out
 //!   POST /v1/me/delete      everything that computer sent, gone
+//!   GET  /auth/github       signing in with GitHub on the web, for Paddock (see auth.rs)
+//!   GET  /auth/callback     GitHub's way back
+//!   POST /auth/redeem       the key, once, for the Paddock that started it
+//!   POST /auth/refresh      a new key for one made that way
 //!
 //! Settings come from the environment: DATABASE_URL, PORT (8080), ALLOW_ORIGIN
-//! (https://paddockcli.com, for the homepage's leaderboard), GITHUB_API (https://api.github.com).
+//! (https://paddockcli.com, for the homepage's leaderboard), GITHUB_API (https://api.github.com),
+//! and for signing in: GITHUB_CLIENT_SECRET (none: web sign-in is off), GITHUB_CLIENT_ID
+//! (Paddock's GitHub App), PUBLIC_URL (https://api.paddockcli.com), GITHUB_WEB (https://github.com).
 
+mod auth;
 mod check;
 mod store;
 
@@ -27,6 +34,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response, Server};
 
+use auth::{Auth, Out};
 use check::{Owner, Submission};
 use store::{Refused, Store};
 
@@ -58,6 +66,7 @@ impl Config {
 
 struct App {
     config: Config,
+    auth: Auth,
     store: Mutex<Option<Store>>,
     /// Requests this minute, by address: (minute, reads, writes).
     seen: Mutex<HashMap<String, (u64, u32, u32)>>,
@@ -73,7 +82,14 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("health") {
         std::process::exit(health());
     }
-    let app = Arc::new(App { config: Config::from_env(), store: Mutex::new(None), seen: Mutex::new(HashMap::new()) });
+    let var = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.to_string());
+    let auth = Auth::new(
+        var("GITHUB_CLIENT_ID", "Iv23li2utAKPiOEALNi0"),
+        std::env::var("GITHUB_CLIENT_SECRET").ok(),
+        var("PUBLIC_URL", "https://api.paddockcli.com"),
+        var("GITHUB_WEB", "https://github.com"),
+    );
+    let app = Arc::new(App { config: Config::from_env(), auth, store: Mutex::new(None), seen: Mutex::new(HashMap::new()) });
     // The database may still be starting: wait for it rather than give up.
     loop {
         match Store::connect(&app.config.database_url) {
@@ -151,6 +167,46 @@ fn handle(app: &App, mut request: Request) {
         .find(|h| h.field.equiv("X-Forwarded-For"))
         .map(|h| h.value.as_str().split(',').next().unwrap_or("").trim().to_string())
         .unwrap_or_else(|| request.remote_addr().map(|a| a.ip().to_string()).unwrap_or_default());
+
+    // Signing in with GitHub: redirects and pages for the browser, not only JSON.
+    let signing_in = matches!(
+        (&method, path.as_str()),
+        (Method::Get, "/auth/github") | (Method::Get, "/auth/callback") | (Method::Post, "/auth/redeem") | (Method::Post, "/auth/refresh")
+    );
+    if signing_in {
+        let out = if !allowed(app, &address, method == Method::Post) {
+            Out::Json(429, json!({ "error": "Too many requests from here. Try again in a minute." }))
+        } else {
+            match path.as_str() {
+                "/auth/github" => app.auth.start(query),
+                "/auth/callback" => app.auth.callback(query),
+                _ => match read_json::<Value>(&mut request) {
+                    Ok(body) if path == "/auth/redeem" => app.auth.redeem(&body),
+                    Ok(body) => app.auth.refresh(&body),
+                    Err((status, why)) => Out::Json(status, why),
+                },
+            }
+        };
+        let (status, kind, text, location) = match out {
+            Out::Redirect(to) => (302, "text/plain", String::new(), Some(to)),
+            Out::Page(status, html) => (status, "text/html; charset=utf-8", html, None),
+            Out::Json(status, value) => (status, "application/json", value.to_string(), None),
+        };
+        let mut response = Response::from_string(text).with_status_code(status);
+        let mut headers = vec![("Content-Type", kind.to_string()), ("Cache-Control", "no-store".into()), ("X-Content-Type-Options", "nosniff".into()), ("Referrer-Policy", "no-referrer".into())];
+        if let Some(to) = location {
+            headers.push(("Location", to));
+        }
+        for (k, v) in headers {
+            if let Ok(h) = Header::from_bytes(k.as_bytes(), v.as_bytes()) {
+                response.add_header(h);
+            }
+        }
+        let _ = request.respond(response);
+        // The path and the status only: never the query, which holds codes and states.
+        log(&format!("{method} {path} {status} {}ms", started.elapsed().as_millis()));
+        return;
+    }
 
     let (status, body) = if method == Method::Options {
         (204, Value::Null)
