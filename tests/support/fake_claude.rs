@@ -31,7 +31,10 @@ fn main() {
     if let Some(log) = std::env::var_os("FAKE_CLAUDE_LOG") {
         if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(log) {
             let config = std::env::var("CLAUDE_CONFIG_DIR").unwrap_or_else(|_| "<unset>".into());
-            let _ = writeln!(file, "{}\tCLAUDE_CONFIG_DIR={config}", args.join(" "));
+            // One write for the whole line: Paddock asks every account at once, and writeln!
+            // on a file can go out in pieces that another call's line lands between.
+            let line = format!("{}\tCLAUDE_CONFIG_DIR={config}\n", args.join(" "));
+            let _ = file.write_all(line.as_bytes());
         }
     }
 
