@@ -1387,6 +1387,8 @@ for (const button of document.querySelectorAll('.tab[data-tab]')) {
 $('#open-settings').addEventListener('click', () => window.ccSettings.open());
 // Icons named in the page's own HTML.
 for (const slot of document.querySelectorAll('.ic[data-icon]')) slot.replaceWith(icon(slot.dataset.icon));
+// Wrapped: this year's, or last year's in January.
+if (new Date().getMonth() === 0) $('#open-wrapped').href = `/wrapped?year=${new Date().getFullYear() - 1}`;
 // Accounts change in Settings and the list follows. A change of look is CSS's alone.
 window.addEventListener('cc-settings-changed', (event) => {
   // Which code editor there is, or which one is picked, shows in the actions.

@@ -172,6 +172,7 @@ code, pre { font-family: var(--mono); font-size: 0.87em; }
   cursor: pointer;
 }
 .btn:hover { border-color: var(--muted); }
+a.btn { text-decoration: none; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .btn-small { padding: 0.24rem 0.65rem; font-size: 0.87rem; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

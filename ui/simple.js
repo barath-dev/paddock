@@ -521,6 +521,9 @@
 
   // ------------------------------------------------------------------- start
 
+  // Wrapped: this year's, or last year's in January.
+  $('#wrapped').append(icon('gift'));
+  if (new Date().getMonth() === 0) $('#wrapped').href = `/wrapped?year=${new Date().getFullYear() - 1}`;
   $('#settings').append(icon('settings'));
   $('#settings').addEventListener('click', () => window.ccSettings.open());
   $('#search').value = S.q;
