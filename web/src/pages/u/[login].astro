@@ -1,7 +1,7 @@
 ---
 // A personal link, paddockcli.com/u/<login>/, for everyone shown on this year's leaderboard. Its
 // preview (LinkedIn, WhatsApp, Slack…) is their own 3D card, drawn at build time by
-// scripts/render-cards.mjs, and opening it goes to the leaderboard with their row picked. The
+// scripts/render-cards.mjs, and opening it goes to the leaderboard with their place shown. The
 // people come from the snapshot scripts/fetch-index.mjs takes (`npm run build:live`, on a
 // schedule in .github/workflows/pages.yml); without one, there are no such pages.
 import { createHash } from 'node:crypto';
@@ -23,7 +23,8 @@ export function getStaticPaths() {
 const { p, people, year } = Astro.props as { p: Person; people: number; year: number };
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 const url = `https://paddockcli.com/u/${p.login.toLowerCase()}/`;
-const board = `/leaderboard/?you=${encodeURIComponent(p.login)}`;
+// Whoever opens it is most likely someone else: their place is shown as theirs, not as "you".
+const board = `/leaderboard/?from=${encodeURIComponent(p.login)}`;
 const title = `@${p.login} is #${p.place} of ${people.toLocaleString('en-GB')} on the ${year} AI leaderboard`;
 const description = `${tok(p.tokens)} tokens, ${count(p.days, 'day', 'days')} used, a streak of ${count(p.streak, 'day', 'days')} and ${count(p.claudeCommits, 'commit', 'commits')} with Claude in ${year}. Claude Code and Codex, ranked on paddockcli.com.`;
 // A new picture address whenever the card changes, so previews don't keep an old one.
