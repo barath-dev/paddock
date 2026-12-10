@@ -1,0 +1,38 @@
+# Paddock's index server on the VPS. Its own compose project (/opt/paddock), so TMS's deploys
+# never touch it, on TMS's network so TMS's Caddy can reach it and it can reach the database.
+# Capped so it can only ever take a sliver of the machine.
+name: paddock
+services:
+  index:
+    image: ${INDEX_IMAGE:-ghcr.io/barath-dev/paddock-index:latest}
+    container_name: paddock-index
+    restart: unless-stopped
+    # DATABASE_URL: the paddock login, which can use only the paddock schema. Made once on the
+    # server and never in the repository.
+    env_file: .env
+    environment:
+      PORT: "8080"
+    networks: [tms]
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.2
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/paddock-index", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  tms:
+    external: true
+    name: tms_default

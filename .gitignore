@@ -9,3 +9,7 @@ __pycache__/
 # The Paddock film's stills and fonts (docs/record-demo/paddock-film/film.mjs).
 /docs/record-demo/paddock-film/.shots/
 /docs/record-demo/paddock-film/.fonts/
+
+# The index server (index/): its build, and the binary CI copies in for the image.
+/index/target
+/index/paddock-index
