@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   ExtrudeGeometry,
   Group,
+  LinearFilter,
   LinearMipmapLinearFilter,
   MathUtils,
   Mesh,
@@ -52,8 +53,8 @@ const REST_DEGREES: Angle = { x: 4, y: -6, z: 1 };
 const REACH = deg(14);
 /** The camera's distance and height for each picture size. */
 const FRAMING: Record<Layout, { distance: number; lift: number }> = {
-  square: { distance: 19.6, lift: 0 },
-  story: { distance: 22.4, lift: 1.05 },
+  square: { distance: 18, lift: 0 },
+  story: { distance: 21.4, lift: 1.05 },
 };
 
 function rounded(w: number, h: number, r: number) {
@@ -85,6 +86,7 @@ function faceGeometry() {
 function texture(canvas: HTMLCanvasElement): Texture {
   const t = new CanvasTexture(canvas);
   t.colorSpace = SRGBColorSpace;
+  // Raised to the GPU's best once there's a renderer to ask (sharp text at an angle).
   t.anisotropy = 8;
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;
@@ -199,8 +201,8 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
     camera.updateProjectionMatrix();
   };
 
-  const makeRenderer = (target?: HTMLCanvasElement) => {
-    const r = new WebGLRenderer({ canvas: target, antialias: true, preserveDrawingBuffer: true });
+  const makeRenderer = (target?: HTMLCanvasElement, antialias = true) => {
+    const r = new WebGLRenderer({ canvas: target, antialias, preserveDrawingBuffer: true });
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = NoToneMapping;
     r.shadowMap.enabled = true;
@@ -208,6 +210,8 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
     return r;
   };
   const renderer = makeRenderer(canvas);
+  const sharpest = renderer.capabilities.getMaxAnisotropy();
+  for (const t of [face, back]) t.anisotropy = sharpest;
 
   // Turning: ease toward where the pointer is, and back to rest without it.
   const now = { x: 0, y: 0 };
@@ -238,17 +242,28 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
     },
     resize(width, height, layout) {
       layoutNow = layout;
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      // Drawn finer than the screen and shrunk by the browser, so the small text stays crisp.
+      renderer.setPixelRatio(Math.min(3, (window.devicePixelRatio || 1) * 1.5));
       renderer.setSize(width, height, false);
       frame(layout, width / height);
       draw();
     },
     async exportPng(layout) {
       const { w, h } = SIZES[layout];
-      const out = makeRenderer();
+      // Rendered at twice the size and shrunk with care: sharper text and edges than the GPU's own
+      // smoothing gives (so that's off here, and the memory with it).
+      const SS = 2;
+      const out = makeRenderer(undefined, false);
+      // At this size the face is shrunk only a little, so its full-size picture alone is sharpest:
+      // no blending with the half-size copies the live preview needs.
+      for (const t of [face, back]) {
+        t.minFilter = LinearFilter;
+        t.generateMipmaps = false;
+        t.needsUpdate = true;
+      }
       try {
         out.setPixelRatio(1);
-        out.setSize(w, h, false);
+        out.setSize(w * SS, h * SS, false);
         frame(layout, w / h);
         pose(0, 0);
         out.render(scene, camera);
@@ -257,12 +272,19 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
         picture.width = w;
         picture.height = h;
         const ctx = picture.getContext("2d")!;
-        ctx.drawImage(out.domElement, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(out.domElement, 0, 0, w, h);
         if (layout === "story") storyHeading(ctx, w);
         return await new Promise<Blob>((resolve, reject) =>
           picture.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The card couldn’t be drawn."))), "image/png"),
         );
       } finally {
+        for (const t of [face, back]) {
+          t.minFilter = LinearMipmapLinearFilter;
+          t.generateMipmaps = true;
+          t.needsUpdate = true;
+        }
         out.dispose();
         out.forceContextLoss();
         // Back to the preview as it was.

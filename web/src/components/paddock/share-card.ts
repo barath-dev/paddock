@@ -288,14 +288,16 @@ export function drawFace(ctx: CanvasRenderingContext2D, card: CardData) {
   write(ctx, "Join from Paddock", W - M, H - 52, { size: 30, weight: 500, color: FAINT, align: "right" });
 }
 
-/** The face as a canvas, ready to become the 3D card's texture. */
-export async function faceCanvas(card: CardData): Promise<HTMLCanvasElement> {
+/** The face as a canvas, ready to become the 3D card's texture: drawn at `scale` times its size,
+ * so the card shrinks it on screen rather than stretching it, and its text stays sharp. */
+export async function faceCanvas(card: CardData, scale = 2): Promise<HTMLCanvasElement> {
   await fontsReady();
   const canvas = document.createElement("canvas");
-  canvas.width = FACE.w;
-  canvas.height = FACE.h;
+  canvas.width = FACE.w * scale;
+  canvas.height = FACE.h * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can’t draw the card.");
+  ctx.scale(scale, scale);
   drawFace(ctx, card);
   return canvas;
 }
