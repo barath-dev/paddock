@@ -23,9 +23,9 @@
 .lb-year select { font: inherit; color: var(--ink); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
 
 .lb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 40px; }
-.lb-stats div { padding: 16px 18px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.lb-stats div { display: flex; flex-direction: column; padding: 16px 18px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .lb-stats dt { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
-.lb-stats dd { margin-top: 6px; font-size: clamp(22px, 2.4vw, 30px); font-weight: 780; font-stretch: 108%; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.lb-stats dd { margin-top: auto; padding-top: 6px; font-size: clamp(22px, 2.4vw, 30px); font-weight: 780; font-stretch: 108%; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------ the controls */
 .lb-board { padding: 32px 0 96px; }
@@ -117,7 +117,7 @@
 
 /* Under the controls, then held just below the header while you scroll the table. */
 .lb-you {
-  position: sticky; top: calc(var(--header) + 10px); z-index: 20;
+  position: sticky; top: calc(var(--header) + 10px); z-index: 20; transition: top 0.25s ease;
   display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 10px 10px 10px 14px;
   border-radius: 14px; background: var(--navy); color: var(--on-navy);
   box-shadow: 0 0 0 1px rgba(232, 238, 244, 0.08), 0 22px 44px -20px rgba(10, 18, 26, 0.6);
@@ -148,13 +148,20 @@
   .lb-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lb-steps { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 760px) {
+  /* The header has stepped away (header.js): your place moves up to the top. */
+  html.is-header-away .lb-you { top: 10px; }
+}
 @media (max-width: 640px) {
   .lb-hero { padding: 36px 0 28px; }
   .lb-stats { margin-top: 28px; gap: 8px; }
   .lb-stats div { padding: 12px 14px; }
   .lb-controls { flex-direction: column; align-items: stretch; }
   .lb-measures { justify-self: stretch; }
-  .lb-measures button { padding: 7px 9px; font-size: 13.5px; }
+  /* The four measures in one row: the icon over a short name. */
+  .lb-measures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lb-measures button { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 13px; line-height: 1.2; }
+  .lb-long { display: none; }
   .lb-search { flex-basis: auto; }
   .lb-podium { gap: 8px; margin: 40px 0 28px; }
   .lb-avatar { width: 60px; height: 60px; box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--medal); }
@@ -183,4 +190,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lb-skel span, .lb-table tr.is-found td, .lb-table tr.is-found th { animation: none; }
+  .lb-you { transition: none; }
 }

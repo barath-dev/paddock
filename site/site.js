@@ -79,7 +79,16 @@
     },
     onUser: () => rotation && rotation.restart(),
   });
-  if (!reduced) rotation = rotate(layoutList, layoutTabs);
+  // They start taking turns once the window is close to the screen, so a phone, where it
+  // starts further down, loads the other three pictures only if you get that far.
+  if (!reduced) {
+    const near = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      near.disconnect();
+      rotation = rotate(layoutList, layoutTabs);
+    }, { rootMargin: '300px 0px' });
+    near.observe(layoutList.closest('.window'));
+  }
 
   // The four layouts take turns on their own, all the time. The active tab's border draws
   // itself round the tab until the next one: a timer without numbers. It holds while the
@@ -161,11 +170,34 @@
     });
   }
 
-  // ----------------------------------------------- the header and its sections
-  const top = document.querySelector('.top');
-  const stuck = () => top.classList.toggle('is-stuck', scrollY > 4);
-  addEventListener('scroll', stuck, { passive: true });
-  stuck();
+  // On a phone or tablet the install lines give way to a note (style.css): Paddock installs
+  // on a computer. Its button sends this page on, with the phone's own share sheet where
+  // there is one, or copies the link where there isn't.
+  const HOME = 'https://paddockcli.com/';
+  for (const button of document.querySelectorAll('[data-share]')) {
+    const share = typeof navigator.share === 'function';
+    const label = share ? 'Share this page' : 'Copy the link';
+    button.textContent = label;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      if (share) {
+        try {
+          await navigator.share({ title: 'Paddock', text: 'Every Claude Code and Codex session on your machine, in one place.', url: HOME });
+        } catch { /* the sheet was closed */ }
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(HOME);
+        button.textContent = 'Link copied';
+      } catch {
+        button.textContent = 'paddockcli.com';
+      }
+      clearTimeout(button.reset);
+      button.reset = setTimeout(() => { button.textContent = label; }, 2500);
+    });
+  }
+
+  // ----------------------------------------- the header's sections (header.js does the rest)
   // Each link's section of this page. Leaderboard goes to a page of its own, and stands for
   // the band here that leads to it.
   const links = [...document.querySelectorAll('.sections a')];

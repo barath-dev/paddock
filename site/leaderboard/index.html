@@ -6,6 +6,8 @@
 <title>Paddock leaderboard</title>
 <meta name="description" content="Who used Claude Code and Codex the most this year, among everyone who joined from Paddock and chose to show their GitHub name.">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef2f5" media="(prefers-color-scheme: light)" data-light>
+<meta name="theme-color" content="#0c1218" media="(prefers-color-scheme: dark)" data-dark>
 <meta property="og:title" content="Paddock leaderboard">
 <meta property="og:description" content="Who used Claude Code and Codex the most this year, among everyone who joined from Paddock.">
 <meta property="og:type" content="website">
@@ -42,14 +44,10 @@
       <span>Paddock</span>
     </a>
     <nav class="sections" aria-label="Paddock">
-      <a href="../#looks">Layouts</a>
-      <a href="../#does">Try it</a>
+      <a href="../#looks">Features</a>
       <a href="../#wrapped">Wrapped</a>
       <a href="./" aria-current="true">Leaderboard</a>
-      <a href="../#usage">Usage</a>
-      <a href="../#never">Promises</a>
       <a href="../#install">Install</a>
-      <a href="../#support">Support</a>
     </nav>
     <button type="button" class="theme" data-theme-toggle data-choice="system" aria-label="Theme: System. Switch to Light." title="Theme: System" hidden>
       <svg viewBox="0 0 24 24" data-shows="system" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
@@ -83,9 +81,9 @@
       <div class="lb-controls">
         <div class="seg lb-measures" role="group" aria-label="Rank by">
           <button type="button" data-by="tokens" aria-pressed="true"><svg class="i"><use href="#i-zap"/></svg>Tokens</button>
-          <button type="button" data-by="days" aria-pressed="false"><svg class="i"><use href="#i-calendar"/></svg>Days used</button>
+          <button type="button" data-by="days" aria-pressed="false"><svg class="i"><use href="#i-calendar"/></svg><span>Days<span class="lb-long"> used</span></span></button>
           <button type="button" data-by="streak" aria-pressed="false"><svg class="i"><use href="#i-flame"/></svg>Streak</button>
-          <button type="button" data-by="claudeCommits" aria-pressed="false"><svg class="i"><use href="#i-git-commit"/></svg>Commits with Claude</button>
+          <button type="button" data-by="claudeCommits" aria-pressed="false"><svg class="i"><use href="#i-git-commit"/></svg><span>Commits<span class="lb-long"> with Claude</span></span></button>
         </div>
         <label class="lb-search">
           <svg class="i"><use href="#i-search"/></svg>
@@ -154,6 +152,7 @@
   </div>
 </footer>
 
+<script src="../header.js" defer></script>
 <script src="leaderboard.js" defer></script>
 </body>
 </html>
