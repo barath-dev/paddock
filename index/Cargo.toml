@@ -1,0 +1,25 @@
+[package]
+name = "paddock-index"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Paddock's global AI index: where a year with Claude Code and Codex sits among everyone who joined, and a leaderboard of those who chose to be shown."
+repository = "https://github.com/barath-dev/paddock"
+publish = false
+
+# Its own crate, not part of the app's: the app you install never carries a database client.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny_http = "0.12"
+postgres = "0.19"
+sha2 = "0.10"
+ureq = { version = "2", features = ["json"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

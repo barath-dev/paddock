@@ -1,0 +1,82 @@
+name: Index server
+
+# The global AI index server (index/): tested against a real PostgreSQL on every change, and on
+# main built into a tiny image and deployed to the VPS beside TMS (index/deploy/).
+on:
+  push:
+    branches: [main]
+    paths: ['index/**', '.github/workflows/index.yml']
+  pull_request:
+    paths: ['index/**', '.github/workflows/index.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never one cut short by the next.
+concurrency:
+  group: index-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: paddock_index_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: index
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+        env:
+          PADDOCK_INDEX_TEST_DB: host=127.0.0.1 port=5432 user=postgres password=test dbname=paddock_index_test
+
+  deploy:
+    name: Build and deploy
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/barath-dev/paddock-index
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (static, musl)
+        working-directory: index
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          cargo build --release --target x86_64-unknown-linux-musl
+          cp target/x86_64-unknown-linux-musl/release/paddock-index .
+      - name: Image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" index
+          docker push --all-tags "$IMAGE"
+      - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "${{ secrets.PADDOCK_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh root@"$VPS_HOST" 'install -d -m 700 /opt/paddock'
+          scp index/deploy/docker-compose.yml index/deploy/deploy.sh root@"$VPS_HOST":/opt/paddock/
+          ssh root@"$VPS_HOST" \
+            "INDEX_IMAGE='$IMAGE:${{ github.sha }}' GHCR_USER='${{ github.actor }}' GHCR_TOKEN='${{ secrets.GITHUB_TOKEN }}' bash /opt/paddock/deploy.sh"
+      - name: Live
+        run: curl -fsS --retry 5 --retry-delay 5 https://api.paddockcli.com/health
