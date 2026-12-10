@@ -339,7 +339,6 @@
     }
   }
 
-  // Sign in with GitHub on the web: GitHub opens in a new tab, which comes back to Paddock.
   // Sign in with GitHub on the web, in this tab: GitHub, then back to this very page.
   async function signInGithub() {
     try {
@@ -428,7 +427,7 @@
       ];
     } else if (g.webWaiting) {
       body = [
-        h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub, in the new tab. Approve Paddock there and it connects by itself.'),
+        h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub. Approve Paddock there and it brings you back here, connected.'),
         h('div', { class: 'st-buttons' },
           h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-gh-web', onclick: signInGithub }, icon('log-in'), 'Open GitHub again'),
           h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-code', onclick: connectGithub }, 'Use a code instead'),
@@ -489,6 +488,8 @@
 
   // The leaderboard page; the server adds ?you= when you're on it, so it picks you out.
   const boardUrl = (x) => (x && x.leaderboardUrl) || 'https://paddockcli.com/leaderboard/';
+  // A GitHub name as the leaderboard takes it in ?you= (the server's rule in index::board_url).
+  const LOGIN = /^[A-Za-z0-9-]+$/;
 
   async function joinIndex(show) {
     store(ASKED, '1');
@@ -1142,6 +1143,9 @@
     let poll = null;
     let failed = '';
     let step = 'start';
+    // The leaderboard tab opened by Join as @name: null until then, or if the browser stopped it.
+    let boardTab = null;
+    let boardTried = false;
     // Until GitHub is connected there is no way past this; afterwards, Esc is "Not now".
     const required = () => step === 'start' || step === 'code';
 
@@ -1214,17 +1218,23 @@
       } else if (step === 'placing') {
         parts.push(
           h('h3', { id: 'cc-connect-title' }, 'Working out your place…'),
-          h('p', { class: 'st-hint', role: 'status' }, 'Adding up this year on this computer, the first time takes a few seconds.'));
+          h('p', { class: 'st-hint', role: 'status' }, boardTab
+            ? 'Adding up this year on this computer. Your place on the leaderboard is opening in a new tab.'
+            : 'Adding up this year on this computer, the first time takes a few seconds.'));
       } else if (step === 'placed') {
         const p = aiIndex.place;
+        // The browser stopped the tab Join opened: then the leaderboard is this step's button.
+        const blocked = boardTried && !boardTab;
+        const done = h('button', { type: 'button', class: `st-btn ${blocked ? 'st-btn-text' : 'st-btn-primary'}`, autofocus: !blocked, onclick: () => dialog.close() }, 'Done');
+        const see = h('a', { class: `st-btn ${blocked ? 'st-btn-primary' : 'st-btn-text'}`, href: boardUrl(aiIndex), target: '_blank', rel: 'noopener noreferrer', autofocus: blocked, onclick: () => blocked && dialog.close() },
+          blocked && icon('trophy'), 'See the leaderboard');
         parts.push(
           h('h3', { id: 'cc-connect-title' }, p ? `You’re #${Number(p.tokens.place).toLocaleString()} in ${p.year}` : 'You’ve joined'),
           p ? h('p', {}, `Top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'}, top ${p.days.top}% by days used.`)
             : h('p', { class: 'st-hint' }, aiIndex.error || 'Your place shows in Settings › You once it’s in.'),
+          boardTab && h('p', { class: 'st-hint' }, 'Your place on the leaderboard is open in a new tab.'),
           aiIndex.note && h('p', { class: 'st-hint st-warn' }, aiIndex.note),
-          h('div', { class: 'st-actions' },
-            h('div', { class: 'st-aside' }, h('a', { class: 'st-btn st-btn-text', href: boardUrl(aiIndex), target: '_blank', rel: 'noopener noreferrer' }, 'See the leaderboard')),
-            h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: () => dialog.close() }, 'Done')));
+          h('div', { class: 'st-actions' }, h('div', { class: 'st-aside' }, blocked ? done : see), blocked ? see : done));
       }
       body.replaceChildren(...parts.filter(Boolean));
       body.querySelector('[autofocus]')?.focus();
@@ -1268,6 +1278,15 @@
     }
     async function joinHere(named) {
       store(ASKED, '1');
+      // Joined with your name: your place on the leaderboard, in a tab opened now while the
+      // click still counts (browsers block a tab opened later). The page waits there until
+      // your totals arrive (new=1). Without your name there is no row to pick out.
+      if (named && LOGIN.test(github.login || '')) {
+        boardTried = true;
+        const base = boardUrl(aiIndex).split('?')[0];
+        boardTab = window.open(`${base}?you=${github.login}&new=1`, '_blank');
+        if (boardTab) boardTab.opener = null;
+      }
       show('placing');
       try {
         aiIndex = await api('/api/index/join', { show: named, offset: offset() });

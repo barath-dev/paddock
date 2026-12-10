@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.14.0",
+    "date": "2026-12-10",
+    "title": "From installing to your place on the leaderboard",
+    "notes": [
+      "A first install now opens Paddock in your browser when setup finishes, instead of leaving you to type its name. Later runs of setup, updates and unattended installs end as before; --no-start leaves it closed.",
+      "Join as @you opens your place on paddockcli.com's leaderboard in a new tab straight away, with your row picked out. The page waits there the few seconds it takes for your year to arrive.",
+      "If your browser stops that tab, See the leaderboard becomes the dialog's main button.",
+      "The leaderboard reads better while it's small: first place stands in the middle of the podium with only one or two people, and the first person on it is “the first one here” rather than “top 100%”.",
+      "The Player's Leaderboard link picks you out as soon as you join, without a reload."
+    ]
+  },
+  {
     "version": "2.13.0",
     "date": "2026-12-10",
     "title": "Onto the leaderboard in three clicks",

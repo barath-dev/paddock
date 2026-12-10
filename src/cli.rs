@@ -28,6 +28,8 @@ See, close and resume them across every account.
   paddock                      start the web app if needed and open it
   paddock stop                 stop the web app (same as Disconnect in the page)
   paddock setup                change the command name, port, shortcuts and updates
+                               (the first time, it starts Paddock at the end;
+                               --no-start leaves it, --start does so with no terminal too)
   paddock update [--check]     install the latest version now (--check: only look)
   paddock report               report a problem: opens a filled-in GitHub issue
 
@@ -56,7 +58,7 @@ Paddock was called cc-sessions before 2.8; that command still works.
 const VALUE_FLAGS: &[&str] = &["folder", "account", "alias", "dir", "command", "port", "tool"];
 const SWITCHES: &[&str] = &[
     "json", "open", "closed", "all", "yes", "no-login", "removed", "no-open", "shortcut", "no-shortcut", "no-import",
-    "no-aliases", "help", "version", "by-date", "reset", "check", "no-auto-update",
+    "no-aliases", "help", "version", "by-date", "reset", "check", "no-auto-update", "start", "no-start",
 ];
 
 pub struct Args {
@@ -267,6 +269,13 @@ fn port_busy() -> bool {
 }
 
 fn cmd_open(args: &Args) -> Result<i32> {
+    open_ui(!args.has("no-open"))?;
+    Ok(0)
+}
+
+/// Start the web app if it isn't running, and open it in the browser (unless told not to).
+/// Plain `paddock` does this, and so does the first `paddock setup` when it ends.
+pub(crate) fn open_ui(open_browser: bool) -> Result<()> {
     let port = server::port();
     if ping().is_some() {
         println!("Paddock is already running.");
@@ -279,14 +288,14 @@ fn cmd_open(args: &Args) -> Result<i32> {
         println!("Paddock started.");
     }
     let base = format!("http://{HOST}:{port}");
-    if !args.has("no-open") {
+    if open_browser {
         if let Err(e) = os::open_browser(&format!("{base}/?t={}", server::load_token()?)) {
             eprintln!("warning: {e}");
         }
     }
     println!("  {base}");
     println!("  Stop it with Disconnect in the page, or: {} stop", me());
-    Ok(0)
+    Ok(())
 }
 
 fn wait_for_server() -> Result<()> {

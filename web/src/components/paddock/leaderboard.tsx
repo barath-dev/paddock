@@ -7,20 +7,24 @@ import { Tab, TabList, TabPanel, Tabs } from "@/components/base/tabs/tabs";
 import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from "@/components/base/table/table";
 import { cx } from "@/utils/cx";
 import { int, MEASURES, ORDER, type Measure, type Person } from "./data";
-import { BoardState, isYou, matching, ModelChip, PersonAvatar, Place, Profile, SampleNote, YouBar, YouTag, ShareBar } from "./parts";
+import { BoardState, isYou, matching, ModelChip, PersonAvatar, Place, Profile, SampleNote, ShareBar, SkeletonRows, YouBar, YouTag } from "./parts";
 import { rememberBy, useIndex, usePageParams } from "./use-index";
-import { Figure, JoinCard, YourPlace } from "./you-card";
+import { Figure, JoinCard, WaitingCard, YourPlace } from "./you-card";
 
 /**
  * The leaderboard page: the table is the main column; beside it, the podium at the top and your
  * card below, staying in view while the table scrolls on a tall enough screen. On a phone the
  * podium and your card come first, then the table.
  */
-export default function LeaderboardD() {
+/** How long to wait for someone who has just joined (?new=1), reading every few seconds. */
+const WAIT_SECONDS = 60;
+const WAIT_STEP = 3;
+
+export default function Leaderboard() {
   const params = usePageParams();
   const [chosen, setChosen] = useState<Measure | null>(null);
   const by = chosen ?? params.by;
-  const { data, state, retry, sample } = useIndex(by, params.year, params.ready);
+  const { data, state, retry, refresh, sample } = useIndex(by, params.year, params.ready);
   const [query, setQuery] = useState("");
   const aside = useRef<HTMLElement>(null);
   const [asideHeight, setAsideHeight] = useState(0);
@@ -39,6 +43,31 @@ export default function LeaderboardD() {
   const first = data?.leaderboard[0]?.[by] ?? 0;
   const me = data?.leaderboard.find((p) => isYou(p, params.you));
   const photo = (p: Person) => !sample || isYou(p, params.you);
+
+  // Just joined from Paddock: your totals are still on their way, so read again every few
+  // seconds until your row is in (or a minute has passed). An empty board counts too: you
+  // may be the very first.
+  const [waited, setWaited] = useState(0);
+  const read = (state === "ready" || state === "empty") && data;
+  const expecting = params.justJoined && Boolean(params.you) && Boolean(read) && !me;
+  const waiting = expecting && waited < WAIT_SECONDS;
+  const late = expecting && waited >= WAIT_SECONDS;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setWaited((w) => w + WAIT_STEP);
+      refresh();
+    }, WAIT_STEP * 1000);
+    return () => clearTimeout(timer);
+  }, [waiting, waited, refresh]);
+  // In: a reload of this address shouldn't wait again.
+  useEffect(() => {
+    if (!params.justJoined || !me) return;
+    const q = new URLSearchParams(location.search);
+    q.delete("new");
+    const query = q.toString();
+    history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+  }, [params.justJoined, me]);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-12">
@@ -82,7 +111,9 @@ export default function LeaderboardD() {
             </div>
 
             <TabPanel id={by} className="border-t border-separator-border">
-              {!ready ? (
+              {waiting && !ready ? (
+                <SkeletonRows />
+              ) : !ready ? (
                 <BoardState state={state} retry={retry} />
               ) : people.length === 0 ? (
                 <p className="px-6 py-12 text-center text-body-regular text-text-secondary">No one shown is called “{query.trim()}”.</p>
@@ -146,11 +177,17 @@ export default function LeaderboardD() {
           style={{ "--pin": `min(5.5rem, calc(100dvh - ${asideHeight}px - 1.5rem))` } as CSSProperties}
         >
           <Podium people={ready ? data.leaderboard.slice(0, 3) : []} by={by} you={params.you} photo={photo} loading={state === "loading"} />
-          {ready && data.people > 0 && (me ? <YourPlace me={me} data={data} by={by} /> : <JoinCard you={params.you} />)}
+          {waiting ? (
+            <WaitingCard you={params.you} />
+          ) : late ? (
+            <JoinCard you={params.you} late />
+          ) : (
+            ready && data.people > 0 && (me ? <YourPlace me={me} data={data} by={by} /> : <JoinCard you={params.you} />)
+          )}
         </aside>
       </div>
 
-      <YouBar you={params.you} data={ready ? data : null} by={by} />
+      <YouBar you={params.you} data={ready && !expecting ? data : null} by={by} />
     </div>
   );
 }
@@ -175,15 +212,16 @@ export function Podium({
   photo: (p: Person) => boolean;
   loading: boolean;
 }) {
-  // Second, first, third, so first stands in the middle.
-  const order = [people[1], people[0], people[2]].filter(Boolean) as Person[];
+  // Second, first, third, so first stands in the middle. A place no one has yet keeps its
+  // slot as an empty, dimmed step, so first stays in the middle with only one or two people.
+  const slots = [2, 1, 3].map((place) => ({ place: place as 1 | 2 | 3, person: people[place - 1] }));
   return (
     <section aria-label={`Top three by ${MEASURES[by].name}`} className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-title-3-medium text-text-primary">Top three</h2>
         <span className="text-caption-1-regular text-text-tertiary">by {MEASURES[by].name}</span>
       </div>
-      {order.length === 0 ? (
+      {people.length === 0 ? (
         <div className="mt-5 grid grid-cols-3 items-end gap-2" aria-hidden>
           {[2, 1, 3].map((place) => (
             <div key={place} className={cx("relative rounded-t-xl bg-background-secondary-default", STEPS[place as 1 | 2 | 3].height, loading && "bui-skeleton")} />
@@ -191,8 +229,16 @@ export function Podium({
         </div>
       ) : (
         <ol className="mt-5 grid grid-cols-3 items-end gap-2">
-          {order.map((p) => {
-            const step = STEPS[p.place as 1 | 2 | 3];
+          {slots.map(({ place, person: p }) => {
+            const step = STEPS[place];
+            if (!p)
+              return (
+                <li key={place} aria-hidden className="flex flex-col items-center justify-end">
+                  <span className={cx("flex w-full items-start justify-center rounded-t-xl bg-background-secondary-default pt-2 text-title-2-semibold text-text-tertiary opacity-60", step.height)}>
+                    {place}
+                  </span>
+                </li>
+              );
             const mine = isYou(p, you);
             return (
               <li key={p.login} data-login={mine ? p.login : undefined} className="flex min-w-0 flex-col items-center text-center">

@@ -267,6 +267,24 @@ pub fn run(args: &Args) -> Result<()> {
     if let Some(note) = os::path_note() {
         println!("Note:      {note}");
     }
+
+    // The first time, open Paddock rather than leave the person to find the command: when
+    // someone is at the terminal (the installer runs setup there), or --start asks for it.
+    // Unattended installs, updates and later runs of setup end as they always have.
+    let start = !config_exists && !args.has("no-start") && (args.has("start") || std::io::stdin().is_terminal());
+    if start {
+        println!("\nStarting Paddock…");
+        let browser = !args.has("no-open");
+        match crate::cli::open_ui(browser) {
+            Ok(()) => {
+                let again = if shortcut { format!("{command}, or click its shortcut") } else { command.clone() };
+                let now = if browser { "Paddock is open in your browser." } else { "Paddock is running." };
+                println!("\n{now} Next time, start it with: {again}");
+                return Ok(());
+            }
+            Err(e) => eprintln!("warning: Paddock did not start: {e}"),
+        }
+    }
     println!("\nStart it with: {command}");
     Ok(())
 }
