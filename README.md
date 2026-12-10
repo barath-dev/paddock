@@ -97,14 +97,15 @@ release notes. It shows once per update; **Got it** or Esc closes it.
 ## Connecting GitHub
 
 **Paddock's page needs GitHub connected.** When it isn't, Paddock asks as it opens and
-waits until you've signed in. The command line doesn't ask. **Settings › Accounts › GitHub**
-shows the connection. Settings then shows a line
-about your public GitHub year (contributions, against last year, your main language).
-[Wrapped](#wrapped) shows your contributions against last year, and it is there for your
-name on a leaderboard if you choose to join one.
+waits until you've signed in. The command line doesn't ask. Once you're signed in, the same
+dialog offers the [global AI leaderboard](#the-global-ai-leaderboard) in one click, once. All of
+it is three clicks: **Sign in with GitHub**, approve on GitHub, **Join**. **Settings › You**
+shows the connection afterwards, with a line about your public GitHub year (contributions,
+against last year, your main language). [Wrapped](#wrapped) shows your contributions against
+last year.
 
-- **Sign in with GitHub** opens GitHub in a new tab. Approve Paddock there and it connects
-  by itself, then that tab comes back to Paddock.
+- **Sign in with GitHub** goes to GitHub in the same tab. Approve Paddock there, and GitHub
+  sends you back to the page you were on, connected.
   - GitHub's web sign-in needs the app's client secret, which can't be kept inside a program
     everyone downloads. So this one step goes through Paddock's server, `api.paddockcli.com`
     (in [`index/`](index/)). The server turns GitHub's code into a key and hands it to your
@@ -127,11 +128,18 @@ name on a leaderboard if you choose to join one.
   all: Paddock only reads from GitHub. It uses the system's `curl`. Signing in on the web
   also passes the sign-in through `api.paddockcli.com`, as above.
 
-## The global AI index
+## The global AI leaderboard
 
-**Settings › Accounts › Global AI index** shows where your year sits among everyone who joined,
-like "top 4% by tokens", and puts your GitHub name on the
-[leaderboard](https://paddockcli.com/#leaderboard) if you choose. It is **off** until you join.
+The [leaderboard](https://paddockcli.com/leaderboard/) shows where your year sits among
+everyone who joined, like "top 4% by tokens", ranked by tokens, days used, longest streak or
+commits with Claude. It is **off** until you join:
+- Paddock offers it once, right after you connect GitHub: **Join as @you**, **Join without my
+  name**, or **Not now**.
+- Joining shows your place within seconds, in the same dialog.
+- Later, **Settings › You** has your place, **Show me on the leaderboard**, **Send now** and
+  **Leave…**.
+- **Leaderboard** in the Player's menu, and **See the leaderboard** in Settings, open the page
+  with your row picked out.
 
 - Once a day while Paddock is open, these totals for this year go to `api.paddockcli.com`:
   - tokens: all of them, without cache reads, and output
@@ -146,7 +154,8 @@ like "top 4% by tokens", and puts your GitHub name on the
   only by you. **Leave…** deletes everything this computer sent, for every year, then forgets
   both.
 - **Show me on the leaderboard** needs GitHub connected. Paddock sends its GitHub sign-in so the
-  index can ask GitHub whose it is. The index doesn't keep it.
+  index can ask GitHub whose it is. The index doesn't keep it. If you disconnect GitHub later,
+  your year still counts, without your name, until you connect again.
 - The index server is in [`index/`](index/) in this repository, with exactly what it keeps.
   Wrapped shows your place once you've joined.
 
@@ -400,7 +409,7 @@ have a dashed outline. Working teams come first. It updates every few seconds, a
 - It talks to GitHub only to check for updates and, if you connect GitHub, to read your
   public profile. **Sign in with GitHub** passes that sign-in through `api.paddockcli.com`,
   which doesn't keep it. If you join the global AI index, it sends that year's totals to
-  `api.paddockcli.com` once a day (see [The global AI index](#the-global-ai-index)). It never
+  `api.paddockcli.com` once a day (see [The global AI leaderboard](#the-global-ai-leaderboard)). It never
   sends your sessions, prompts or folders anywhere.
 - Wrapped reads your project folders' git history with `git log` and never changes a
   repository.

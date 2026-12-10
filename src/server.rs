@@ -649,7 +649,7 @@ impl App {
             "/api/update/install" => self.update_now(),
             // GitHub, with basic access: the sign-in waits in the background (see github.rs).
             "/api/github/connect" => github::connect(),
-            "/api/github/connect-web" => github::connect_web(self.port),
+            "/api/github/connect-web" => github::connect_web(self.port, body.get("back").and_then(Value::as_str).unwrap_or("/")),
             "/api/github/disconnect" => github::disconnect(),
             "/api/github/refresh" => {
                 // A failed fetch is shown in the status, not as a failed request.
@@ -850,7 +850,7 @@ fn handle(app: &App, mut request: Request) {
             return respond(request, 403, "text/plain", b"Forbidden host.".to_vec());
         }
         return match github::web_signed_in(&query) {
-            Ok(()) => respond_quietly(request, 303, Some("/"), "text/plain", Vec::new()),
+            Ok(back) => respond_quietly(request, 303, Some(&back), "text/plain", Vec::new()),
             Err(e) => respond_quietly(request, 400, None, "text/html; charset=utf-8", signed_in_page(&e.0).into_bytes()),
         };
     }

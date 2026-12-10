@@ -15,6 +15,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -29,12 +30,17 @@
       <a href="#looks">Layouts</a>
       <a href="#does">Try it</a>
       <a href="#wrapped">Wrapped</a>
-      <a href="#leaderboard">Leaderboard</a>
+      <a href="leaderboard/" data-section="leaderboard">Leaderboard</a>
       <a href="#usage">Usage</a>
       <a href="#never">Promises</a>
       <a href="#install">Install</a>
       <a href="#support">Support</a>
     </nav>
+    <button type="button" class="theme" data-theme-toggle data-choice="system" aria-label="Theme: System. Switch to Light." title="Theme: System" hidden>
+      <svg viewBox="0 0 24 24" data-shows="system" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+      <svg viewBox="0 0 24 24" data-shows="light" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      <svg viewBox="0 0 24 24" data-shows="dark" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    </button>
     <a class="gh" href="https://github.com/barath-dev/paddock">GitHub</a>
   </div>
 </header>
@@ -77,28 +83,28 @@
           <div class="window-view">
             <figure class="look" id="look-player" role="tabpanel" aria-labelledby="tab-player">
               <picture>
-                <source srcset="shots/player-dark.webp" media="(prefers-color-scheme: dark)">
+                <source srcset="shots/player-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="shots/player-light.webp" width="2560" height="1600" alt="The Player layout: projects down the left as playlists with generated cover art, the sessions that are open now in the middle, and a queue on the right listing what needs you, then what is working.">
               </picture>
               <figcaption>Projects as playlists, what needs you as the queue, and a bar that always shows the session to open next.</figcaption>
             </figure>
             <figure class="look" id="look-classic" role="tabpanel" aria-labelledby="tab-classic" hidden>
               <picture>
-                <source srcset="shots/classic-dark.webp" media="(prefers-color-scheme: dark)">
+                <source srcset="shots/classic-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="shots/classic-light.webp" width="2560" height="1600" loading="lazy" alt="The Classic layout: folders on the left, and every session in one list with its account, its state (working, blocked, idle) and when it was last active.">
               </picture>
               <figcaption>Every session in one list, with folders, filters by account and state, and alerts when one starts waiting for you.</figcaption>
             </figure>
             <figure class="look" id="look-finder" role="tabpanel" aria-labelledby="tab-finder" hidden>
               <picture>
-                <source srcset="shots/finder-dark.webp" media="(prefers-color-scheme: dark)">
+                <source srcset="shots/finder-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="shots/finder-light.webp" width="2560" height="1600" loading="lazy" alt="The Finder layout: a sidebar with Recents, Needs you, Open now, Usage and the accounts, and the sessions of a project folder shown like files.">
               </picture>
               <figcaption>Folders and sessions the way a Mac shows files, with Quick Look, Usage and a list, column or icon view.</figcaption>
             </figure>
             <figure class="look" id="look-simple" role="tabpanel" aria-labelledby="tab-simple" hidden>
               <picture>
-                <source srcset="shots/simple-dark.webp" media="(prefers-color-scheme: dark)">
+                <source srcset="shots/simple-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
                 <img src="shots/simple-light.webp" width="2560" height="1600" loading="lazy" alt="The Simple layout: one card per project with the sessions that need you first, each with an Open or Resume button.">
               </picture>
               <figcaption>One card per project, what needs you first, and one button to open or resume each session.</figcaption>
@@ -240,8 +246,8 @@
   <section class="band band-alt" id="leaderboard" aria-labelledby="board-title">
     <div class="wrap">
       <div class="band-head">
-        <h2 id="board-title">The global AI index</h2>
-        <p>Where your year with Claude Code and Codex sits among everyone who joined, and the people who chose to be shown.</p>
+        <h2 id="board-title">The global AI leaderboard</h2>
+        <p>Where your year with Claude Code and Codex sits among everyone who joined, and the people who chose to show their GitHub name.</p>
       </div>
       <div class="board" data-board>
         <dl class="board-kpis">
@@ -252,11 +258,15 @@
         </dl>
         <div class="board-table">
           <table>
+            <caption class="board-caption">The top five by tokens</caption>
             <thead><tr><th scope="col">#</th><th scope="col">GitHub</th><th scope="col">Tokens</th><th scope="col">Days</th><th scope="col">Streak</th><th scope="col">Commits with Claude</th><th scope="col">Top model</th></tr></thead>
             <tbody data-board-rows><tr><td colspan="7" class="board-note">Reading the leaderboard…</td></tr></tbody>
           </table>
         </div>
-        <p class="board-how">Join from <b>Settings › Accounts › Global AI index</b> in Paddock. It sends only this year’s totals, once a day (tokens, days, streak, busiest hour, counts, commits and your top model), never prompts or project names. Your GitHub name appears here only if you choose, and only once GitHub confirms it’s yours. Leave any time to delete what you sent. The server is open source, in <a href="https://github.com/barath-dev/paddock/tree/main/index">index/</a>.</p>
+        <div class="board-foot">
+          <a class="board-more" href="leaderboard/">See the full leaderboard</a>
+          <p class="board-how">Paddock asks when it opens: sign in with GitHub, then <b>Join</b>. Only this year’s totals are sent, once a day, never prompts or project names. Your name shows only if you choose, and only once GitHub confirms it’s yours. Leave any time, in <b>Settings › You</b>, to delete what you sent. The server is open source, in <a href="https://github.com/barath-dev/paddock/tree/main/index">index/</a>.</p>
+        </div>
       </div>
     </div>
   </section>

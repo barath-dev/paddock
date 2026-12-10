@@ -221,6 +221,11 @@
 .st-line code { margin-right: auto; overflow-wrap: anywhere; }
 .st-window code, .st-dialog code { font: 12.5px var(--mono, ui-monospace, Menlo, monospace); }
 .st-list { margin: 0; padding-left: 1.1rem; }
+.st-details { font-size: 13px; color: var(--muted); }
+.st-details > summary { cursor: pointer; width: fit-content; color: var(--ink); font-weight: 500; }
+.st-details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.st-details[open] > summary { margin-bottom: 6px; }
+.st-details > * + * { margin-top: 6px; }
 
 .st-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.32rem 0.8rem; border: 1px solid var(--line); border-radius: 7px; background: var(--st-bg, var(--surface, var(--window))); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .st-btn:hover { border-color: var(--muted); }

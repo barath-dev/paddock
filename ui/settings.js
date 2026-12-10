@@ -30,7 +30,7 @@
   ];
   const ACCOUNT_COLORS = ['#0f9488', '#7c56d8', '#d0661c', '#c2417c', '#2f6fd0', '#4a8f2f', '#b08412', '#64768a'];
   const COLOR_NAMES = ['Teal', 'Purple', 'Orange', 'Pink', 'Blue', 'Green', 'Gold', 'Slate'];
-  const SECTIONS = [['appearance', 'Appearance', 'palette'], ['accounts', 'Accounts', 'users'], ['general', 'General', 'sliders-horizontal']];
+  const SECTIONS = [['you', 'You', 'circle-user'], ['appearance', 'Appearance', 'palette'], ['accounts', 'Accounts', 'users'], ['general', 'General', 'sliders-horizontal']];
   const icon = (name) => window.ccIcon(name);
 
   // The tools whose accounts and sessions this app looks after, by the server's id for them.
@@ -108,7 +108,9 @@
   // ------------------------------------------------------------- the window
 
   let win = null;
-  let section = store('cc-settings-section') || 'appearance';
+  let section = store('cc-settings-section') || 'you';
+  // The sections that show what load() reads: accounts, GitHub and the index.
+  const loaded = () => section === 'accounts' || section === 'you';
   let data = null;            // /api/state, for the accounts
   let aliasNotice = false;
   let poll = null;
@@ -129,12 +131,12 @@
       document.body.append(win);
       // A login finishes in a terminal; keep the accounts current meanwhile.
       poll = setInterval(() => {
-        if (win && section === 'accounts' && !document.querySelector('.st-dialog[open]')) load();
+        if (win && loaded() && !document.querySelector('.st-dialog[open]')) load();
       }, 5000);
     }
     draw();
     if (!win.open) win.showModal();
-    if (section === 'accounts') load();
+    if (loaded()) load();
   }
 
   function close() {
@@ -145,7 +147,7 @@
     section = which;
     store('cc-settings-section', which);
     draw();
-    if (which === 'accounts') load();
+    if (loaded()) load();
   }
 
   async function load() {
@@ -156,7 +158,7 @@
     } catch (err) {
       data = { error: err.message };
     }
-    if (win && section === 'accounts') draw();
+    if (win && loaded()) draw();
   }
 
   // Redraws keep focus on the same control (marked with data-fk) and the same scroll.
@@ -165,7 +167,7 @@
     const focused = document.activeElement && win.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
     const scroll = win.querySelector('.st-body')?.scrollTop || 0;
     const title = SECTIONS.find(([id]) => id === section)?.[1] || 'Settings';
-    const body = section === 'appearance' ? appearance() : section === 'accounts' ? accounts() : general();
+    const body = section === 'you' ? you() : section === 'appearance' ? appearance() : section === 'accounts' ? accounts() : general();
     win.replaceChildren(
       h('nav', { class: 'st-side', 'aria-label': 'Settings sections' },
         h('h2', { class: 'st-title', id: 'st-title' }, 'Settings'),
@@ -287,9 +289,12 @@
         removed.map((a) => h('div', { class: 'st-line' },
           h('span', { class: 'st-dot', style: { '--acct': accountColor(a.name) } }), h('strong', {}, a.name), h('code', {}, a.dir),
           h('button', { type: 'button', class: 'st-btn', onclick: () => restoreAccount(a) }, icon('rotate-ccw'), 'Restore')))),
-      githubGroup(),
-      indexGroup(),
     ];
+  }
+
+  // You: your GitHub, and your place in the global AI index.
+  function you() {
+    return [githubGroup(), indexGroup()];
   }
 
   // ---------------------------------------------------------------- GitHub
@@ -310,7 +315,7 @@
     }
     if (waiting && github.connected) toast(`GitHub connected as @${github.login}.`);
     watchGithub();
-    if (win && section === 'accounts') draw();
+    if (win && loaded()) draw();
   }
 
   // While a code waits to be entered, or the browser is on GitHub, ask every two seconds.
@@ -335,17 +340,12 @@
   }
 
   // Sign in with GitHub on the web: GitHub opens in a new tab, which comes back to Paddock.
+  // Sign in with GitHub on the web, in this tab: GitHub, then back to this very page.
   async function signInGithub() {
-    // Opened now, while the click still counts, so no pop-up blocker stops it.
-    const tab = window.open('', '_blank');
     try {
-      github = await api('/api/github/connect-web', {});
-      if (tab) tab.location.href = github.url;
-      else window.location.href = github.url;
-      watchGithub();
-      draw();
+      github = await api('/api/github/connect-web', { back: location.pathname + location.hash });
+      location.href = github.url;
     } catch (err) {
-      if (tab) tab.close();
       toast(err.message, 'error');
     }
   }
@@ -450,11 +450,14 @@
   }
 
   // ---------------------------------------------------------- the AI index
-  // Paddock's global AI index (src/index.rs, index/): off until joined. Once a day this year's
-  // totals go to api.paddockcli.com and the place comes back. The id and secret never come here.
+  // Paddock's global AI index (src/index.rs, index/): off until joined, in one click. Once a
+  // day this year's totals go to api.paddockcli.com and the place comes back; the first time
+  // can take a little while, so it happens in the background and the page waits for it.
 
   let aiIndex = null;         // /api/index
+  let indexPoll = null;
   const offset = () => -new Date().getTimezoneOffset();
+  const ASKED = 'cc-index-asked';
 
   async function loadIndex() {
     try {
@@ -462,35 +465,47 @@
     } catch (err) {
       aiIndex = { failed: err.message };
     }
-    if (win && section === 'accounts') draw();
+    watchIndex();
+    if (win && loaded()) draw();
+  }
+
+  // While the year is being sent, ask every two seconds for the place.
+  function watchIndex() {
+    const sending = Boolean(aiIndex && aiIndex.sending);
+    if (sending && !indexPoll) indexPoll = setInterval(loadIndex, 2000);
+    if (!sending && indexPoll) {
+      clearInterval(indexPoll);
+      indexPoll = null;
+    }
   }
 
   const SENT = ['tokens: all of them, without cache reads, and output', 'days used and your longest streak', 'your busiest hour',
     'how many conversations, prompts and projects', 'your commits, and those Claude co-wrote', 'the model you used most'];
+  const whatsSent = () => h('details', { class: 'st-details' },
+    h('summary', {}, 'What’s sent'),
+    h('p', { class: 'st-hint' }, 'Once a day while Paddock is open, these totals for this year go to api.paddockcli.com:'),
+    h('ul', { class: 'st-list st-hint' }, SENT.map((line) => h('li', {}, line))),
+    h('p', { class: 'st-hint' }, 'Never your prompts, project or folder names, or paths. Leave any time and everything this computer sent is deleted.'));
 
-  async function joinIndex() {
-    const named = github && github.connected;
-    const show = h('input', { type: 'checkbox', checked: false, disabled: !named });
-    const ok = await ask({
-      title: 'Join the global AI index?',
-      body: [
-        h('p', {}, 'Once a day while Paddock is open, these totals for this year go to api.paddockcli.com:'),
-        h('ul', { class: 'st-list' }, SENT.map((line) => h('li', {}, line))),
-        h('p', {}, 'Never your prompts, project or folder names, or paths. You get back where your year sits among everyone who joined.'),
-        h('label', { class: 'st-choice' }, show, h('span', {}, named ? `Show me on the leaderboard as @${github.login}` : 'Show me on the leaderboard (connect GitHub first, to confirm your name)')),
-        h('p', { class: 'st-hint' }, 'Leave the index any time: everything this computer sent is deleted from the server.'),
-      ],
-      confirmLabel: 'Join',
-      onConfirm: async () => { aiIndex = await api('/api/index/join', { show: show.checked, offset: offset() }); },
-    });
-    if (ok) toast(aiIndex.place ? `Joined. ${placeLine(aiIndex.place)}.` : 'Joined the index.');
+  // The leaderboard page; the server adds ?you= when you're on it, so it picks you out.
+  const boardUrl = (x) => (x && x.leaderboardUrl) || 'https://paddockcli.com/leaderboard/';
+
+  async function joinIndex(show) {
+    store(ASKED, '1');
+    try {
+      aiIndex = await api('/api/index/join', { show, offset: offset() });
+      watchIndex();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
     draw();
   }
 
   async function showOnBoard(on) {
     try {
       aiIndex = await api('/api/index/join', { show: on, offset: offset() });
-      toast(on ? 'You’re on the leaderboard.' : 'You’re off the leaderboard. Your place still counts in the index.');
+      watchIndex();
+      toast(on ? 'You’ll be on the leaderboard once it’s sent.' : 'Your name comes off the leaderboard once it’s sent. Your year still counts.');
     } catch (err) {
       toast(err.message, 'error');
       await loadIndex();
@@ -501,7 +516,7 @@
   async function sendIndex() {
     try {
       aiIndex = await api('/api/index/send', { offset: offset() });
-      toast('Sent.');
+      watchIndex();
     } catch (err) {
       toast(err.message, 'error');
       await loadIndex();
@@ -521,11 +536,19 @@
     draw();
   }
 
-  // "Top 4% by tokens of 1,204 people in 2026"
+  // "#12 · top 4% by tokens of 1,204 people in 2026"
   function placeLine(p) {
     if (!p || !p.tokens) return '';
-    return `Top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'} in ${p.year}`;
+    return `#${Number(p.tokens.place).toLocaleString()} · top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'} in ${p.year}`;
   }
+
+  // Joining, in one click: with your GitHub name if GitHub is connected, or without it.
+  const joinButtons = (fk) => {
+    const named = github && github.connected;
+    return h('div', { class: 'st-buttons' },
+      named && h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': `${fk}-named`, onclick: () => joinIndex(true) }, icon('trophy'), `Join as @${github.login}`),
+      h('button', { type: 'button', class: named ? 'st-btn' : 'st-btn st-btn-primary', 'data-fk': `${fk}-unnamed`, onclick: () => joinIndex(false) }, named ? 'Join without my name' : 'Join the index'));
+  };
 
   function indexGroup() {
     const x = aiIndex;
@@ -534,29 +557,30 @@
     if (!x) body = h('p', { class: 'st-hint' }, 'Looking…');
     else if (x.failed) body = h('p', { class: 'st-error' }, x.failed);
     else if (!x.joined) {
-      body = h('div', { class: 'st-buttons' },
-        h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-index-join', onclick: joinIndex }, icon('chart-column'), 'Join the index…'),
-        h('a', { class: 'st-btn st-btn-text', href: x.leaderboardUrl, target: '_blank', rel: 'noopener noreferrer' }, 'See the leaderboard'));
+      body = [joinButtons('st-index-join'), whatsSent(),
+        h('a', { class: 'st-btn st-btn-text', href: boardUrl(x), target: '_blank', rel: 'noopener noreferrer' }, 'See the leaderboard')];
     } else {
       const p = x.place;
       body = [
-        p ? h('p', {}, h('strong', {}, placeLine(p)), h('span', { class: 'st-hint' }, ` · top ${p.days.top}% by days, ${p.streak.top}% by streak`)) : null,
-        h('p', { class: 'st-hint' }, x.sentAt ? `Sent ${since(x.sentAt)}. Sent again once a day while Paddock is open.` : 'Sending…'),
+        p ? h('p', {}, h('strong', {}, placeLine(p)), h('span', { class: 'st-hint' }, ` · top ${p.days.top}% by days, ${p.streak.top}% by streak`))
+          : h('p', { class: 'st-hint', role: 'status' }, 'Working out your place…'),
+        h('p', { class: 'st-hint' }, x.sending ? 'Sending this year’s totals…' : x.sentAt ? `Sent ${since(x.sentAt)}. Sent again once a day while Paddock is open.` : ''),
+        x.note && h('p', { class: 'st-hint st-warn' }, x.note),
         x.error && h('p', { class: 'st-hint st-warn' }, x.error),
         h('div', { class: 'st-choices' },
           h('label', { class: 'st-choice' },
             h('input', { type: 'checkbox', 'data-fk': 'st-index-show', checked: Boolean(x.show), disabled: !named && !x.show, onchange: (event) => showOnBoard(event.target.checked) }),
             h('span', {}, named ? `Show me on the leaderboard as @${github.login}` : 'Show me on the leaderboard (connect GitHub above to confirm your name)'))),
         h('div', { class: 'st-buttons' },
-          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-index-send', onclick: sendIndex }, icon('rotate-cw'), 'Send now'),
-          h('a', { class: 'st-btn', href: x.leaderboardUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('chart-column'), 'See the leaderboard'),
+          h('a', { class: 'st-btn st-btn-primary', href: boardUrl(x), target: '_blank', rel: 'noopener noreferrer' }, icon('trophy'), 'See the leaderboard'),
+          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-index-send', onclick: sendIndex, disabled: Boolean(x.sending) }, icon('rotate-cw'), 'Send now'),
           h('span', { class: 'st-spacer' }),
           h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-index-leave', onclick: leaveIndex }, icon('unplug'), 'Leave…')),
       ];
     }
     return h('section', { class: 'st-group' },
-      h('h4', {}, 'Global AI index'),
-      h('p', { class: 'st-hint' }, 'See where your year sits among everyone who joined, like “top 4% by tokens”, and choose whether your GitHub name is on the leaderboard. Only totals are sent, never prompts or project names. Off until you join.'),
+      h('h4', {}, 'Global AI leaderboard'),
+      h('p', { class: 'st-hint' }, 'See where your year sits among everyone who joined, like “top 4% by tokens”, with your GitHub name on the leaderboard if you like. Only totals are sent, never prompts or project names.'),
       body);
   }
 
@@ -1089,8 +1113,10 @@
 
   // --------------------------------------------- connecting GitHub, on opening
   // Paddock's page needs GitHub connected. Every time it opens without it, this comes first and
-  // stays until GitHub is connected: Sign in with GitHub (the web sign-in), or a code (GitHub's
-  // device flow, which talks only to GitHub), both right here. The command line is not asked.
+  // stays until GitHub is connected: Sign in with GitHub (in this tab: GitHub, then back here),
+  // or a code (GitHub's device flow, which talks only to GitHub). Once connected, the same
+  // dialog offers the global AI leaderboard in one click, once, and then shows the place.
+  // The command line is not asked.
 
   let prompting = false;
 
@@ -1102,11 +1128,12 @@
       return;
     }
     try {
-      github = await api('/api/github');
+      [github, aiIndex] = await Promise.all([api('/api/github'), api('/api/index')]);
     } catch {
       return;
     }
-    if (github.connected) return;
+    const offerIndex = () => github.connected && !aiIndex.joined && !store(ASKED);
+    if (github.connected && !offerIndex()) return;
     prompting = true;
     close();
     const dialog = h('dialog', { class: 'st-dialog cc-connect', 'aria-labelledby': 'cc-connect-title' });
@@ -1114,64 +1141,100 @@
     dialog.append(body);
     let poll = null;
     let failed = '';
-    const intro = () => [
-      h('h3', { id: 'cc-connect-title' }, 'Connect GitHub to continue'),
-      h('p', {}, 'Paddock needs your GitHub account. It is who you are in your Wrapped, and on the global leaderboard if you choose to join it.'),
-      h('p', { class: 'st-hint' }, 'It asks for no permissions: it sees only what anyone can see on your profile, never your repositories. Your sessions and prompts stay on this computer.'),
-      failed && h('p', { class: 'st-hint st-warn', role: 'alert' }, failed),
-    ];
-    const watch = () => {
+    let step = 'start';
+    // Until GitHub is connected there is no way past this; afterwards, Esc is "Not now".
+    const required = () => step === 'start' || step === 'code';
+
+    const watch = (fn) => {
       clearInterval(poll);
-      poll = setInterval(async () => {
-        try {
-          github = await api('/api/github');
-        } catch {
-          return;
-        }
-        if (github.connected) {
-          toast(`GitHub connected as @${github.login}.`);
-          dialog.close();
-        } else if (github.signIn && github.signIn.error) {
-          failed = github.signIn.error;
-          clearInterval(poll);
-          show('start');
-        }
-      }, 2000);
+      poll = setInterval(fn, 2000);
     };
-    // 'start', 'web' (the browser is on GitHub) or 'code' (a code to enter on GitHub).
-    function show(step) {
-      const parts = [...intro()];
-      if (step === 'web') {
-        parts.push(h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub, in the new tab. Approve Paddock there and this connects by itself.'));
+    const watchGithubHere = () => watch(async () => {
+      try {
+        github = await api('/api/github');
+      } catch {
+        return;
+      }
+      if (github.connected) {
+        clearInterval(poll);
+        toast(`GitHub connected as @${github.login}.`);
+        if (offerIndex()) show('join');
+        else dialog.close();
+      } else if (github.signIn && github.signIn.error) {
+        failed = github.signIn.error;
+        clearInterval(poll);
+        show('start');
+      }
+    });
+    const watchPlace = () => watch(async () => {
+      try {
+        aiIndex = await api('/api/index');
+      } catch {
+        return;
+      }
+      if (!aiIndex.sending) {
+        clearInterval(poll);
+        show('placed');
+      }
+    });
+
+    function show(next) {
+      step = next;
+      const parts = [];
+      if (step === 'start' || step === 'code') {
+        parts.push(
+          h('h3', { id: 'cc-connect-title' }, 'Connect GitHub to continue'),
+          h('p', {}, 'Paddock needs your GitHub account. It is who you are in your Wrapped, and on the global leaderboard if you choose to join it.'),
+          h('p', { class: 'st-hint' }, 'It asks for no permissions: it sees only what anyone can see on your profile, never your repositories. Your sessions and prompts stay on this computer.'),
+          failed && h('p', { class: 'st-hint st-warn', role: 'alert' }, failed));
       }
       if (step === 'code' && github.signIn) {
         parts.push(
           h('p', { class: 'st-hint' }, 'Enter this code on GitHub, then approve Paddock:'),
           h('p', { class: 'st-code', 'aria-label': `Code ${github.signIn.userCode.split('').join(' ')}` }, github.signIn.userCode),
-          h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub. This connects by itself.'));
+          h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub. This connects by itself.'),
+          h('div', { class: 'st-actions' },
+            h('div', { class: 'st-aside' }, h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: webSignIn }, 'Sign in with GitHub instead')),
+            h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: openCode }, icon('copy'), 'Copy code and open GitHub')));
+      } else if (step === 'start') {
+        parts.push(h('div', { class: 'st-actions' },
+          h('div', { class: 'st-aside' }, h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: codeSignIn, title: 'GitHub’s code sign-in: works even when Paddock’s sign-in server can’t be reached' }, 'Use a code instead')),
+          h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: webSignIn }, icon('log-in'), 'Sign in with GitHub')));
+      } else if (step === 'join') {
+        parts.push(
+          h('h3', { id: 'cc-connect-title' }, `You’re in as @${github.login}`),
+          h('p', {}, 'Join the global AI leaderboard? See where your year sits among everyone who joined, like “top 4% by tokens”.'),
+          h('p', { class: 'st-hint' }, 'Only this year’s totals are sent, once a day. Never prompts or project names. Leave any time to delete them.'),
+          whatsSent(),
+          h('div', { class: 'st-actions' },
+            h('div', { class: 'st-aside' },
+              h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: notNow }, 'Not now'),
+              h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: () => joinHere(false) }, 'Join without my name')),
+            h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: () => joinHere(true) }, icon('trophy'), `Join as @${github.login}`)));
+      } else if (step === 'placing') {
+        parts.push(
+          h('h3', { id: 'cc-connect-title' }, 'Working out your place…'),
+          h('p', { class: 'st-hint', role: 'status' }, 'Adding up this year on this computer, the first time takes a few seconds.'));
+      } else if (step === 'placed') {
+        const p = aiIndex.place;
+        parts.push(
+          h('h3', { id: 'cc-connect-title' }, p ? `You’re #${Number(p.tokens.place).toLocaleString()} in ${p.year}` : 'You’ve joined'),
+          p ? h('p', {}, `Top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'}, top ${p.days.top}% by days used.`)
+            : h('p', { class: 'st-hint' }, aiIndex.error || 'Your place shows in Settings › You once it’s in.'),
+          aiIndex.note && h('p', { class: 'st-hint st-warn' }, aiIndex.note),
+          h('div', { class: 'st-actions' },
+            h('div', { class: 'st-aside' }, h('a', { class: 'st-btn st-btn-text', href: boardUrl(aiIndex), target: '_blank', rel: 'noopener noreferrer' }, 'See the leaderboard')),
+            h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: () => dialog.close() }, 'Done')));
       }
-      parts.push(h('div', { class: 'st-actions' },
-        h('div', { class: 'st-aside' },
-          step === 'code'
-            ? h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: webSignIn }, 'Sign in with GitHub instead')
-            : h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: codeSignIn, title: 'GitHub’s code sign-in: works even when Paddock’s sign-in server can’t be reached' }, 'Use a code instead')),
-        step === 'code'
-          ? h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: openCode }, icon('copy'), 'Copy code and open GitHub')
-          : h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: webSignIn }, icon('log-in'), step === 'web' ? 'Open GitHub again' : 'Sign in with GitHub')));
       body.replaceChildren(...parts.filter(Boolean));
+      body.querySelector('[autofocus]')?.focus();
     }
     async function webSignIn() {
-      // Opened now, while the click still counts, so no pop-up blocker stops it.
-      const tab = window.open('', '_blank');
       failed = '';
       try {
-        github = await api('/api/github/connect-web', {});
-        if (tab) tab.location.href = github.url;
-        else window.location.href = github.url;
-        show('web');
-        watch();
+        github = await api('/api/github/connect-web', { back: location.pathname + location.hash });
+        location.href = github.url;
       } catch (err) {
-        if (tab) tab.close();
         failed = `${err.message} Try a code instead.`;
         show('start');
       }
@@ -1181,7 +1244,7 @@
       try {
         github = await api('/api/github/connect', {});
         show('code');
-        watch();
+        watchGithubHere();
       } catch (err) {
         failed = err.message;
         show('start');
@@ -1199,22 +1262,39 @@
         toast(`Enter ${code} on the GitHub page.`);
       }
     }
-    // It stays until GitHub is connected: Esc does not close it.
-    dialog.addEventListener('cancel', (event) => event.preventDefault());
+    function notNow() {
+      store(ASKED, '1');
+      dialog.close();
+    }
+    async function joinHere(named) {
+      store(ASKED, '1');
+      show('placing');
+      try {
+        aiIndex = await api('/api/index/join', { show: named, offset: offset() });
+        if (aiIndex.sending) watchPlace();
+        else show('placed');
+      } catch (err) {
+        aiIndex = { ...aiIndex, error: err.message };
+        show('placed');
+      }
+    }
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      if (step === 'join') notNow();
+      else if (!required()) dialog.close();
+    });
     dialog.addEventListener('close', () => {
       clearInterval(poll);
       dialog.remove();
       prompting = false;
-      if (win && section === 'accounts') draw();
+      if (win && loaded()) draw();
+      window.dispatchEvent(new CustomEvent('cc-index-changed'));
     });
-    if (github.signIn && !github.signIn.error) {
+    if (!github.connected && github.signIn && !github.signIn.error) {
       show('code');
-      watch();
-    } else if (github.webWaiting) {
-      show('web');
-      watch();
+      watchGithubHere();
     } else {
-      show('start');
+      show(github.connected ? 'join' : 'start');
     }
     document.body.append(dialog);
     dialog.showModal();

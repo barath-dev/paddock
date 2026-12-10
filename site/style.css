@@ -25,14 +25,34 @@
   --on-navy: #e8eef4;
   --on-navy-muted: #91a0b0;
   --focus: #8a63e6;
+  /* The leaderboard's medals, which stand only for first, second and third. */
+  --gold: #b07f00;
+  --silver: #7d8b99;
+  --bronze: #a0592c;
   --gutter: 24px;
   --width: 1180px;
   --header: 64px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
+/* Dark: chosen in the header (data-theme="dark"), or the computer's own setting while the
+   choice is System. The same values in both. */
+:root[data-theme="dark"] {
+  --paper: #0c1218;
+  --surface: #131c25;
+  --ink: #e8eef4;
+  --muted: #97a5b4;
+  --line: #23303c;
+  --navy: #17222e;
+  --navy-raised: #213040;
+  --focus: #a98bf0;
+  --gold: #e8b923;
+  --silver: #b4c0cc;
+  --bronze: #d9894f;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #0c1218;
     --surface: #131c25;
     --ink: #e8eef4;
@@ -41,6 +61,10 @@
     --navy: #17222e;
     --navy-raised: #213040;
     --focus: #a98bf0;
+    --gold: #e8b923;
+    --silver: #b4c0cc;
+    --bronze: #d9894f;
+    color-scheme: dark;
   }
 }
 
@@ -90,6 +114,15 @@ button { font: inherit; color: inherit; }
 .sections a[aria-current="true"] { color: var(--ink); }
 .sections a[aria-current="true"]::after { content: ''; position: absolute; left: 11px; right: 11px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--ink); }
 .gh { flex: none; padding: 8px 14px; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 700; text-decoration: none; }
+.theme {
+  flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.theme:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.theme svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme [data-shows] { display: none; }
+.theme[data-choice="system"] [data-shows="system"], .theme[data-choice="light"] [data-shows="light"], .theme[data-choice="dark"] [data-shows="dark"] { display: block; }
 .gh:hover { opacity: 0.88; }
 
 /* ------------------------------------------------------------------ bands */
@@ -332,8 +365,13 @@ button { font: inherit; color: inherit; }
 .board-table a { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
 .board-table a:hover { text-decoration: underline; }
 .board-table img { width: 24px; height: 24px; border-radius: 50%; background: var(--paper); }
+.board-initial { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--paper); color: var(--muted); font-size: 12px; font-weight: 800; }
 .board-table td.board-note { padding: 28px 16px; text-align: center; white-space: normal; color: var(--muted); }
-.board-how { max-width: 52em; font-size: 15px; color: var(--muted); }
+.board-caption { caption-side: top; padding: 12px 16px; text-align: left; font-size: 13.5px; font-weight: 650; color: var(--muted); }
+.board-foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 28px; }
+.board-more { flex: none; padding: 11px 18px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 700; text-decoration: none; }
+.board-more:hover { opacity: 0.88; }
+.board-how { flex: 1 1 28em; max-width: 52em; font-size: 15px; color: var(--muted); }
 .board-how b { color: var(--ink); }
 
 /* ------------------------------------------------------------ usage chart */
@@ -460,6 +498,7 @@ button { font: inherit; color: inherit; }
   :root { --header: 104px; }
   .top-inner { flex-wrap: wrap; gap: 0; padding-top: 10px; }
   .brand { height: 44px; }
+  .theme { margin-left: auto; }
   .sections { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 8px; }
   .sections::-webkit-scrollbar { display: none; }
 }

@@ -287,41 +287,50 @@ pub fn connect() -> Result<Value> {
     Ok(status())
 }
 
-/// A web sign-in in progress: the state Paddock made, and until when it is good.
-static WEB: Mutex<Option<(String, i64)>> = Mutex::new(None);
+/// A web sign-in in progress: the state Paddock made, until when it is good, and the page to
+/// go back to.
+static WEB: Mutex<Option<(String, i64, String)>> = Mutex::new(None);
 const WEB_FOR_MS: i64 = 10 * 60 * 1000;
 
 fn web_waiting() -> bool {
-    WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref().is_some_and(|(_, until)| *until > now_ms())
+    WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref().is_some_and(|(_, until, _)| *until > now_ms())
 }
 
-/// Sign in with GitHub on the web: where to send the browser. It comes back to this server's
-/// /github/signed-in, on `port`.
-pub fn connect_web(port: u16) -> Result<Value> {
+/// A page of this server to go back to: a path, never another site (`//host`) or anything that
+/// could break out of the Location header.
+fn local_page(back: &str) -> String {
+    let fine = back.starts_with('/') && !back.starts_with("//") && back.len() <= 512 && back.bytes().all(|b| (0x21..0x7f).contains(&b) && b != b'\\');
+    if fine { back.to_string() } else { "/".into() }
+}
+
+/// Sign in with GitHub on the web: where to send the browser, in the same tab. It comes back
+/// to this server's /github/signed-in, on `port`, and from there to `back`.
+pub fn connect_web(port: u16, back: &str) -> Result<Value> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|e| Error(format!("no random source: {e}")))?;
     let state: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    *WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((state.clone(), now_ms() + WEB_FOR_MS));
+    *WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((state.clone(), now_ms() + WEB_FOR_MS, local_page(back)));
     let mut answer = status();
     answer["url"] = json!(format!("{}/auth/github?state={state}&port={port}", index::base()));
     Ok(answer)
 }
 
 /// The browser's way back from GitHub, through Paddock's server: `?state=&ticket=`, or
-/// `?state=&error=`. Only a state this Paddock made, and only once.
-pub fn web_signed_in(query: &str) -> Result<()> {
+/// `?state=&error=`. Only a state this Paddock made, and only once. Answers the page to go
+/// back to.
+pub fn web_signed_in(query: &str) -> Result<String> {
     let param = |name: &str| query.split('&').find_map(|p| p.strip_prefix(name)?.strip_prefix('=')).unwrap_or("");
     let state = param("state");
     let ours = WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
-    match ours {
-        Some((expected, until)) if !state.is_empty() && expected == state && until > now_ms() => {}
+    let back = match ours {
+        Some((expected, until, back)) if !state.is_empty() && expected == state && until > now_ms() => back,
         Some(other) if other.0 != state => {
             // Someone else's link: leave the real sign-in waiting.
             *WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(other);
-            return err("This link is not from a sign-in this Paddock started. Start again in Settings › Accounts.");
+            return err("This link is not from a sign-in this Paddock started. Open Paddock and sign in again.");
         }
-        _ => return err("This sign-in has expired or was already used. Start again in Settings › Accounts."),
-    }
+        _ => return err("This sign-in has expired or was already used. Open Paddock and sign in again."),
+    };
     match param("error") {
         "" => {}
         "denied" => return err("You cancelled on GitHub, so Paddock is not connected."),
@@ -334,7 +343,8 @@ pub fn web_signed_in(query: &str) -> Result<()> {
     }
     // The code-based sign-in, if one was also waiting, is no longer needed.
     *SIGN_IN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-    finish(&answer, "web")
+    finish(&answer, "web")?;
+    Ok(back)
 }
 
 fn still_waiting(device: &str) -> bool {
@@ -511,6 +521,13 @@ static REFRESHING: AtomicBool = AtomicBool::new(false);
 
 /// What the page shows: never the key itself. Figures older than a day are fetched again
 /// in the background.
+/// The connected account's name, without asking GitHub.
+pub(crate) fn login() -> Option<String> {
+    let saved = saved()?;
+    saved.get("token").and_then(Value::as_str)?;
+    saved.get("login").and_then(Value::as_str).map(str::to_string)
+}
+
 pub fn status() -> Value {
     let saved = saved().unwrap_or_else(|| json!({}));
     let connected = saved.get("token").and_then(Value::as_str).is_some();
@@ -533,6 +550,7 @@ pub fn status() -> Value {
         // A web sign-in is waiting for the browser to come back.
         "webWaiting": web_waiting(),
         "via": saved.get("via"),
+        "avatarUrl": saved.get("avatarUrl"),
         "figures": stats.get("figures"),
         "fetchedAt": stats.get("fetchedAt"),
         "error": stats.get("error"),

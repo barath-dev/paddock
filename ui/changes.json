@@ -1,5 +1,18 @@
 [
   {
+    "version": "2.13.0",
+    "date": "2026-12-10",
+    "title": "Onto the leaderboard in three clicks",
+    "notes": [
+      "Connecting GitHub and joining the leaderboard is now one dialog when Paddock opens: Sign in with GitHub, approve on GitHub, and Join. GitHub opens in the same tab and sends you back to the page you were on.",
+      "Joining shows your place within seconds, in the same dialog, instead of the page waiting while your year is added up.",
+      "Settings has a new You section, first in the list, with your GitHub and your place on the leaderboard.",
+      "paddockcli.com has a leaderboard page of its own: a podium for the top three, ranked by tokens, days used, longest streak or commits with Claude, a search by GitHub name, and your row picked out when you open it from Paddock. Leaderboard is in the Player's menu too.",
+      "The website has a light and dark switch.",
+      "If you disconnect GitHub while shown on the leaderboard, your year still counts, without your name, instead of failing to send."
+    ]
+  },
+  {
     "version": "2.12.0",
     "date": "2026-12-10",
     "title": "Sign in with GitHub in one click",

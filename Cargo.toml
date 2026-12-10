@@ -1,6 +1,6 @@
 [package]
 name = "paddock"
-version = "2.12.0"
+version = "2.13.0"
 edition = "2021"
 license = "MIT"
 description = "Paddock: every Claude Code and Codex session on your machine, in one place. See, close and resume them across every account."
