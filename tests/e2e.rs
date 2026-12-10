@@ -1551,12 +1551,24 @@ fn joins_the_global_index_with_totals_only() {
     assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["joined"], false, "off until joined");
     assert!(calls.lock().unwrap().is_empty(), "nothing is sent before joining");
 
-    // Joining sends this year's totals, in India's time, and keeps the place.
+    // Joining answers at once and sends this year's totals in the background, in India's time;
+    // the place comes back.
     let (code, body) = m.post("/api/index/join", &token, json_body, r#"{"show":false,"offset":330}"#);
     assert_eq!(code, 200, "{body}");
-    let status: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(status["joined"], true);
-    assert_eq!(status["place"]["tokens"]["top"], 20.0);
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["joined"], true);
+    let settled = || {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let (_, body) = m.get("/api/index", Some(&token), None);
+            let status: Value = serde_json::from_str(&body).unwrap();
+            if status["sending"] == false || Instant::now() > deadline {
+                return (status, body);
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    };
+    let (status, body) = settled();
+    assert_eq!(status["place"]["tokens"]["top"], 20.0, "{body}");
     assert!(status.get("id").is_none() && status.get("secret").is_none() && !body.contains("secret"), "the page never sees them: {body}");
 
     let sent = calls.lock().unwrap().clone();
@@ -1583,10 +1595,14 @@ fn joins_the_global_index_with_totals_only() {
         assert_eq!(fs::metadata(&saved).unwrap().permissions().mode() & 0o777, 0o600, "only its owner can read the secret");
     }
 
-    // Being shown needs GitHub connected, to confirm the name.
+    // Shown needs GitHub to confirm the name. Without it the year still goes, unnamed, and the
+    // page says why.
     let (code, body) = m.post("/api/index/join", &token, json_body, r#"{"show":true,"offset":330}"#);
-    assert_ne!(code, 200, "{body}");
-    assert!(body.contains("GitHub"), "{body}");
+    assert_eq!(code, 200, "{body}");
+    let (status, body) = settled();
+    assert!(status["note"].as_str().unwrap_or("").contains("Connect GitHub"), "{body}");
+    let last: Value = serde_json::from_str(&calls.lock().unwrap().last().unwrap().2).unwrap();
+    assert_eq!((last["show"].clone(), last["github"].clone()), (json!(false), Value::Null));
 
     // Leaving deletes what this computer sent, with its own id and secret, and forgets them.
     let (code, body) = m.post("/api/index/leave", &token, json_body, "{}");
@@ -1618,8 +1634,9 @@ fn github_web_sign_in() {
     let json_body = "Content-Type: application/json\r\n";
     let status = || serde_json::from_str::<Value>(&m.get("/api/github", Some(&token), None).1).unwrap();
 
-    // Where to send the browser: Paddock's sign-in server, with a state of this Paddock's own.
-    let (code, body) = m.post("/api/github/connect-web", &token, json_body, "{}");
+    // Where to send the browser: Paddock's sign-in server, with a state of this Paddock's own;
+    // it comes back to the page it left.
+    let (code, body) = m.post("/api/github/connect-web", &token, json_body, r##"{"back":"/player#/usage"}"##);
     assert_eq!(code, 200, "{body}");
     let url = serde_json::from_str::<Value>(&body).unwrap()["url"].as_str().unwrap().to_string();
     assert!(url.starts_with(&format!("{auth}/auth/github?state=")) && url.ends_with("&port=47829"), "{url}");
@@ -1632,9 +1649,9 @@ fn github_web_sign_in() {
     assert!(body.contains("not from a sign-in this Paddock started"), "{body}");
     assert_eq!(status()["webWaiting"], true, "someone else's link leaves the real sign-in waiting");
 
-    // GitHub's way back, through Paddock's server: the ticket for the key, then home.
-    let (code, _) = m.get(&format!("/github/signed-in?state={state}&ticket=t-1"), None, None);
-    assert_eq!(code, 303);
+    // GitHub's way back, through Paddock's server: the ticket for the key, then the page it left.
+    let (code, location) = location_of(&m, &format!("/github/signed-in?state={state}&ticket=t-1"));
+    assert_eq!((code, location.as_str()), (303, "/player#/usage"));
     let now = status();
     assert_eq!((now["connected"].clone(), now["login"].clone(), now["via"].clone()), (json!(true), json!("octo-dev"), json!("web")), "{now}");
     assert_eq!(now["webWaiting"], false);
@@ -1642,6 +1659,12 @@ fn github_web_sign_in() {
     let redeemed = calls.lock().unwrap().iter().find(|c| c.0 == "/auth/redeem").cloned().expect("redeemed");
     assert!(redeemed.2.contains(&format!("\"state\":\"{state}\"")), "{}", redeemed.2);
     assert_eq!(m.get(&format!("/github/signed-in?state={state}&ticket=t-1"), None, None).0, 400, "once");
+    // Never back to another site.
+    let (_, body) = m.post("/api/github/connect-web", &token, json_body, r#"{"back":"//evil.example/"}"#);
+    let url = serde_json::from_str::<Value>(&body).unwrap()["url"].as_str().unwrap().to_string();
+    let state = url.split("state=").nth(1).unwrap().split('&').next().unwrap().to_string();
+    let (code, location) = location_of(&m, &format!("/github/signed-in?state={state}&ticket=t-1"));
+    assert_eq!((code, location.as_str()), (303, "/"), "a path of this server only");
 
     // A key made this way is renewed through Paddock's server, not GitHub.
     let (code, body) = m.post("/api/github/refresh", &token, json_body, "{}");
@@ -1650,4 +1673,16 @@ fn github_web_sign_in() {
     assert!(calls.iter().any(|c| c.0 == "/auth/refresh" && c.2.contains("ghr_one")), "{calls:?}");
     assert!(!calls.iter().any(|c| c.0 == "/login/oauth/access_token" && c.2.contains("grant_type=refresh_token")), "not renewed at GitHub: {calls:?}");
     assert!(calls.iter().any(|c| c.0 == "/graphql" && c.1 == "Bearer ghu_two"), "the renewed key is used: {calls:?}");
+}
+
+/// A GET's status and Location header.
+fn location_of(m: &Machine, path: &str) -> (u16, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", m.port)).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    stream.write_all(format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n", m.port).as_bytes()).unwrap();
+    let mut raw = String::new();
+    let _ = stream.read_to_string(&mut raw);
+    let status = raw.split_whitespace().nth(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let location = raw.lines().find_map(|l| l.strip_prefix("Location: ").or_else(|| l.strip_prefix("location: "))).unwrap_or("").trim().to_string();
+    (status, location)
 }

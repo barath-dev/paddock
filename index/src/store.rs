@@ -10,7 +10,11 @@ use crate::check::{Owner, Submission};
 
 /// Entries not sent again for this long are removed.
 const KEEP: &str = "2 years";
-const LEADERBOARD: i64 = 50;
+/// The most the leaderboard shows at once.
+pub const LEADERBOARD_MAX: i64 = 100;
+
+/// What the leaderboard can be ranked by: the name the page uses, and its column.
+pub const MEASURES: [(&str, &str); 4] = [("tokens", "tokens"), ("days", "days"), ("streak", "streak"), ("claudeCommits", "claude_commits")];
 
 const SCHEMA: &str = "
 create table if not exists people (
@@ -143,8 +147,10 @@ impl Store {
         }))
     }
 
-    /// The year for everyone: how many joined, the middle of each measure, and the leaderboard.
-    pub fn index(&mut self, year: i32) -> Result<Value, Refused> {
+    /// The year for everyone: how many joined, the middle of each measure, and the leaderboard
+    /// of those shown, ranked by `by` (one of MEASURES; anything else is tokens).
+    pub fn index(&mut self, year: i32, by: &str, limit: i64) -> Result<Value, Refused> {
+        let (by, column) = MEASURES.iter().copied().find(|(name, _)| *name == by).unwrap_or(MEASURES[0]);
         let row = self.client.query_one(
             "select count(*),
                     coalesce(percentile_cont(0.5) within group (order by tokens), 0)::bigint,
@@ -157,10 +163,13 @@ impl Store {
         let board: Vec<Value> = self
             .client
             .query(
-                "select github_login, tokens, days, streak, claude_commits, top_model from people
-                 where year = $1 and shown and github_login is not null
-                 order by tokens desc, days desc limit $2",
-                &[&year, &LEADERBOARD],
+                // The column comes from MEASURES, never from the request.
+                &format!(
+                    "select github_login, tokens, days, streak, claude_commits, top_model from people
+                     where year = $1 and shown and github_login is not null
+                     order by {column} desc, tokens desc, github_login limit $2"
+                ),
+                &[&year, &limit.clamp(1, LEADERBOARD_MAX)],
             )?
             .iter()
             .enumerate()
@@ -178,6 +187,7 @@ impl Store {
             .collect();
         Ok(json!({
             "year": year,
+            "by": by,
             "people": row.get::<_, i64>(0),
             "middle": {
                 "tokens": row.get::<_, i64>(1),

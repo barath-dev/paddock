@@ -8,7 +8,8 @@
 //! never kept. No IP address is stored: the limit on requests lives in memory only.
 //!
 //!   GET  /health            ok
-//!   GET  /v1/index?year=    how many joined, the middle of each measure, the leaderboard
+//!   GET  /v1/index?year=&by=&limit=   how many joined, the middle of each measure, the
+//!                           leaderboard (by tokens, days, streak or claudeCommits; at most 100)
 //!   POST /v1/me             a computer's year in; its place out
 //!   POST /v1/me/delete      everything that computer sent, gone
 //!   GET  /auth/github       signing in with GitHub on the web, for Paddock (see auth.rs)
@@ -216,8 +217,14 @@ fn handle(app: &App, mut request: Request) {
         match (&method, path.as_str()) {
             (Method::Get, "/health") => (200, json!({ "ok": true })),
             (Method::Get, "/v1/index") => {
-                let year = query.split('&').find_map(|p| p.strip_prefix("year=")).and_then(|y| y.parse().ok()).unwrap_or_else(this_year);
-                answer(with_store(app, |s| s.index(year)))
+                let year = auth::param(query, "year").and_then(|y| y.parse().ok()).unwrap_or_else(this_year);
+                let by = auth::param(query, "by").unwrap_or("tokens");
+                let limit = auth::param(query, "limit").and_then(|l| l.parse().ok()).unwrap_or(store::LEADERBOARD_MAX);
+                if store::MEASURES.iter().any(|(name, _)| *name == by) {
+                    answer(with_store(app, |s| s.index(year, by, limit)))
+                } else {
+                    (400, json!({ "error": "by is one of tokens, days, streak and claudeCommits." }))
+                }
             }
             (Method::Post, "/v1/me") => match read_json::<Submission>(&mut request) {
                 Ok(submission) => submit(app, submission),

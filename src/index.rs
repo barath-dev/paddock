@@ -27,7 +27,7 @@ use crate::util::{civil_from_days, days_from_civil, err, now_ms, setting, Error,
 use crate::wrapped;
 
 /// Where people can see the leaderboard.
-pub const LEADERBOARD_URL: &str = "https://paddockcli.com/#leaderboard";
+pub const LEADERBOARD_URL: &str = "https://paddockcli.com/leaderboard/";
 const SEND_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_MS: i64 = 60 * 60 * 1000;
 
@@ -77,15 +77,11 @@ fn send(mut saved: Value) -> Result<Value> {
     let items = history::history_items()?;
     let verdicts = loops::assess_all(&items);
     let figures = wrapped::totals(&items, &verdicts, from, to, offset)?;
-    let show = saved.get("show").and_then(Value::as_bool).unwrap_or(false);
-    let key = if show {
-        match github::key()? {
-            Some(key) => Some(key),
-            None => return err("Connect GitHub in Settings › Accounts to be shown on the leaderboard."),
-        }
-    } else {
-        None
-    };
+    // Shown needs GitHub to confirm the name. Without it, the year still counts, unnamed.
+    let wanted = saved.get("show").and_then(Value::as_bool).unwrap_or(false);
+    let key = if wanted { github::key().ok().flatten() } else { None };
+    let show = key.is_some();
+    saved["note"] = if wanted && !show { json!("Connect GitHub to show your name. Your year still counts, unnamed.") } else { Value::Null };
     let body = json!({
         "id": saved["id"], "secret": saved["secret"], "year": year, "version": env!("CARGO_PKG_VERSION"),
         "figures": figures, "show": show, "github": key,
@@ -112,7 +108,19 @@ fn send(mut saved: Value) -> Result<Value> {
     Ok(saved)
 }
 
-/// Join, or change whether the name is shown, and send now. `offset`: minutes from UTC.
+/// Send in the background: working out the year can take a while the first time (git), and
+/// the page shows `sending` meanwhile.
+fn send_soon(saved: Value) {
+    if REFRESHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    thread::spawn(move || {
+        let _ = send(saved);
+        REFRESHING.store(false, Ordering::SeqCst);
+    });
+}
+
+/// Join, or change whether the name is shown, and send. `offset`: minutes from UTC.
 pub fn join(show: bool, offset: i64) -> Result<Value> {
     let mut saved = match saved() {
         Some(saved) => saved,
@@ -121,7 +129,7 @@ pub fn join(show: bool, offset: i64) -> Result<Value> {
     saved["show"] = json!(show);
     saved["offset"] = json!(offset.clamp(-14 * 60, 14 * 60));
     github::save_private(&file(), &saved)?;
-    send(saved)?;
+    send_soon(saved);
     Ok(status())
 }
 
@@ -130,8 +138,9 @@ pub fn send_now(offset: Option<i64>) -> Result<Value> {
     let Some(mut saved) = saved() else { return err("Join the index first.") };
     if let Some(offset) = offset {
         saved["offset"] = json!(offset.clamp(-14 * 60, 14 * 60));
+        github::save_private(&file(), &saved)?;
     }
-    send(saved)?;
+    send_soon(saved);
     Ok(status())
 }
 
@@ -160,12 +169,8 @@ pub fn status() -> Value {
     };
     let at = |field: &str| saved.get(field).and_then(Value::as_i64).unwrap_or(0);
     let now = now_ms();
-    if now - at("sentAt") > SEND_EVERY_MS && now - at("triedAt") > RETRY_AFTER_MS && !REFRESHING.swap(true, Ordering::SeqCst) {
-        let again = saved.clone();
-        thread::spawn(move || {
-            let _ = send(again);
-            REFRESHING.store(false, Ordering::SeqCst);
-        });
+    if now - at("sentAt") > SEND_EVERY_MS && now - at("triedAt") > RETRY_AFTER_MS {
+        send_soon(saved.clone());
     }
     json!({
         "joined": true,
@@ -173,8 +178,19 @@ pub fn status() -> Value {
         "place": saved.get("place"),
         "sentAt": saved.get("sentAt"),
         "error": saved.get("error"),
-        "leaderboardUrl": LEADERBOARD_URL,
+        "note": saved.get("note"),
+        "sending": REFRESHING.load(Ordering::SeqCst),
+        "leaderboardUrl": board_url(&saved),
     })
+}
+
+/// The leaderboard, picking you out when you're on it: shown, and GitHub still connected.
+fn board_url(saved: &Value) -> String {
+    let shown = saved.get("show").and_then(Value::as_bool).unwrap_or(false) && saved.get("note").is_none_or(Value::is_null);
+    match github::login().filter(|_| shown) {
+        Some(login) if login.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') => format!("{LEADERBOARD_URL}?you={login}"),
+        _ => LEADERBOARD_URL.to_string(),
+    }
 }
 
 #[cfg(test)]

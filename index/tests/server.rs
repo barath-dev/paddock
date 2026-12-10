@@ -113,6 +113,20 @@ fn joins_places_shows_and_forgets() {
     assert_eq!(index["leaderboard"][0]["login"], "octo");
     assert_eq!(index["middle"]["tokens"], 2_000_000_000_i64);
 
+    // Ranked by another measure: B has more tokens, C (below) more days; only known measures.
+    let mut more_days = year(c, 'c', 2_000_000_000, Some("mona-key"));
+    more_days["figures"]["days"] = json!(200);
+    assert_eq!(call("POST", "/v1/me", "10.0.0.10", Some(more_days)).0, 200);
+    let (_, by_days) = call("GET", "/v1/index?year=2026&by=days", "10.0.0.4", None);
+    assert_eq!(by_days["by"], "days");
+    assert_eq!((by_days["leaderboard"][0]["login"].clone(), by_days["leaderboard"][1]["login"].clone()), (json!("mona"), json!("octo")), "{by_days}");
+    let (_, by_tokens) = call("GET", "/v1/index?year=2026&by=tokens&limit=1", "10.0.0.4", None);
+    assert_eq!(by_tokens["leaderboard"].as_array().unwrap().len(), 1);
+    assert_eq!(by_tokens["leaderboard"][0]["login"], "octo");
+    assert_eq!(call("GET", "/v1/index?year=2026&by=tokens;drop%20table%20people", "10.0.0.4", None).0, 400);
+    // C leaves the board again, so what follows starts as it was.
+    assert_eq!(call("POST", "/v1/me", "10.0.0.10", Some(year(c, 'c', 2_000_000_000, None))).0, 200);
+
     // Someone else cannot change or delete A: the secret is A's alone.
     assert_eq!(call("POST", "/v1/me", "10.0.0.5", Some(year(a, 'f', 5, None))).0, 403);
     assert_eq!(call("POST", "/v1/me/delete", "10.0.0.5", Some(json!({ "id": a, "secret": "f".repeat(64) }))).0, 403);

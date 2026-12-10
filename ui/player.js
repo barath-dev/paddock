@@ -18,6 +18,7 @@
     data: null,        // /api/state
     history: null,     // /api/history items
     teams: null,       // /api/teams
+    board: null,       // the leaderboard's address, picking you out when you're on it
     usage: null,       // /api/usage
     route: route(),    // { view: 'home' | 'project' | 'session', id, key }, from the address
     account: store('cc-player-account') || '',
@@ -514,7 +515,8 @@
       item('Home', 'house', { href: '#/', 'aria-current': S.route.view === 'home' && !S.q ? 'page' : null, 'data-fk': 'nav:home', onclick: () => { clearSearch(); } }),
       item('Usage', 'chart-column', { href: '#/usage', 'aria-current': S.route.view === 'usage' && !S.q ? 'page' : null, 'data-fk': 'nav:usage', onclick: () => { clearSearch(); } }),
       item('Teams', 'users', { href: '/finder#teams', 'data-fk': 'nav:teams' }, teams ? `${teams} working` : null),
-      item('Wrapped', 'gift', { href: wrapped().href, 'data-fk': 'nav:wrapped' }));
+      item('Wrapped', 'gift', { href: wrapped().href, 'data-fk': 'nav:wrapped' }),
+      item('Leaderboard', 'trophy', { href: S.board || 'https://paddockcli.com/leaderboard/', target: '_blank', rel: 'noopener noreferrer', 'data-fk': 'nav:leaderboard' }));
   }
 
   // Wrapped: this year's, or last year's in January, when the year is all there.
@@ -1447,6 +1449,13 @@
     } catch { /* the shelf waits for the next try */ }
   }
 
+  async function loadBoard() {
+    try {
+      S.board = (await api('/api/index')).leaderboardUrl;
+      render();
+    } catch { /* the plain leaderboard address does */ }
+  }
+
   async function loadUsage() {
     if (S.stopped) return;
     try {
@@ -1520,7 +1529,8 @@
     $('#bar').replaceChildren();
   });
 
-  refresh().then(() => { loadHistory(); loadTeams(); loadUsage(); });
+  refresh().then(() => { loadHistory(); loadTeams(); loadUsage(); loadBoard(); });
+  addEventListener('cc-settings-closed', loadBoard);
   setInterval(() => { if (!document.hidden) refresh(); }, 5000);
   setInterval(() => { if (!document.hidden) loadTeams(); }, 5000);
   setInterval(() => { if (!document.hidden) loadHistory(); }, 20000);

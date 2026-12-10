@@ -166,13 +166,16 @@
   const stuck = () => top.classList.toggle('is-stuck', scrollY > 4);
   addEventListener('scroll', stuck, { passive: true });
   stuck();
+  // Each link's section of this page. Leaderboard goes to a page of its own, and stands for
+  // the band here that leads to it.
   const links = [...document.querySelectorAll('.sections a')];
-  const sections = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const sectionOf = (a) => a.dataset.section || (a.getAttribute('href').startsWith('#') ? a.getAttribute('href').slice(1) : '');
+  const sections = links.map((a) => document.getElementById(sectionOf(a))).filter(Boolean);
   // The section crossing the middle of the window is the one you are in.
   const spy = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      for (const a of links) a.setAttribute('aria-current', String(a.getAttribute('href') === `#${entry.target.id}`));
+      for (const a of links) a.setAttribute('aria-current', String(sectionOf(a) === entry.target.id));
     }
   }, { rootMargin: '-45% 0px -54% 0px' });
   sections.forEach((s) => spy.observe(s));
@@ -396,14 +399,20 @@
       if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
       return /^gpt-/i.test(id) ? String(id).replace(/^gpt-(\d+(?:\.\d+)?)-?/i, 'GPT-$1 ').trim() : String(id || '–');
     };
+    // GitHub's picture, or the first letter when it can't be had.
+    const avatar = (login) => {
+      const img = h('img', { src: `https://github.com/${encodeURIComponent(login)}.png?size=48`, alt: '', loading: 'lazy', width: '24', height: '24' });
+      img.addEventListener('error', () => img.replaceWith(h('span', { class: 'board-initial', 'aria-hidden': 'true', text: login.slice(0, 1).toUpperCase() })), { once: true });
+      return img;
+    };
     root.querySelector('[data-board-year]').textContent = String(year);
     let data;
     try {
-      const response = await fetch(`${base}/v1/index?year=${year}`, { signal: AbortSignal.timeout(8000) });
+      const response = await fetch(`${base}/v1/index?year=${year}&by=tokens&limit=5`, { signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error(String(response.status));
       data = await response.json();
     } catch {
-      note('The leaderboard opens soon. Join from Paddock’s Settings, and your place will be waiting.');
+      note('The leaderboard can’t be reached just now. Try again in a minute.');
       return;
     }
     root.querySelector('[data-board-people]').textContent = int(data.people);
@@ -411,13 +420,13 @@
     root.querySelector('[data-board-middle="days"]').textContent = data.people ? int(data.middle.days) : '–';
     root.querySelector('[data-board-middle="streak"]').textContent = data.people ? `${int(data.middle.streak)} days` : '–';
     if (!data.leaderboard.length) {
-      note(data.people ? `${int(data.people)} ${data.people === 1 ? 'person has' : 'people have'} joined, and no one has chosen to be shown yet.` : 'No one has joined yet. Be the first, from Paddock’s Settings.');
+      note(data.people ? `${int(data.people)} ${data.people === 1 ? 'person has' : 'people have'} joined, and no one has chosen to be shown yet.` : 'No one has joined yet. Be the first: Paddock asks when it opens.');
       return;
     }
-    rows.replaceChildren(...data.leaderboard.map((r) => h('tr', {},
+    rows.replaceChildren(...data.leaderboard.slice(0, 5).map((r) => h('tr', {},
       h('td', { text: String(r.place) }),
       h('td', {}, h('a', { href: `https://github.com/${encodeURIComponent(r.login)}`, rel: 'noopener' },
-        h('img', { src: `https://github.com/${encodeURIComponent(r.login)}.png?size=48`, alt: '', loading: 'lazy', width: '24', height: '24' }), `@${r.login}`)),
+        avatar(r.login), `@${r.login}`)),
       h('td', { text: tok(r.tokens) }),
       h('td', { text: int(r.days) }),
       h('td', { text: `${int(r.streak)} days` }),
