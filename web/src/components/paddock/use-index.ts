@@ -20,16 +20,19 @@ export type LoadState = "loading" | "ready" | "empty" | "down";
 
 const isMeasure = (value: string | null): value is Measure => value != null && value in MEASURES;
 
-export type PageParams = { you: string; justJoined: boolean; by: Measure; year: number; ready: boolean };
+/** `you`: who the page is for (Paddock's link, or "This is me"). `from`: whose place a shared
+ * link (paddockcli.com/u/<login>/) shows; the person reading is someone else. */
+export type PageParams = { you: string; from: string; justJoined: boolean; by: Measure; year: number; ready: boolean };
 
 export function usePageParams(): PageParams {
-  const [params, setParams] = useState<PageParams>({ you: "", justJoined: false, by: "tokens", year: new Date().getFullYear(), ready: false });
+  const [params, setParams] = useState<PageParams>({ you: "", from: "", justJoined: false, by: "tokens", year: new Date().getFullYear(), ready: false });
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const thisYear = new Date().getFullYear();
     const by = q.get("by");
     setParams({
       you: (q.get("you") ?? "").trim().toLowerCase(),
+      from: (q.get("from") ?? "").trim().toLowerCase(),
       justJoined: q.get("new") === "1",
       by: isMeasure(by) ? by : "tokens",
       year: Math.min(thisYear, Math.max(FIRST_YEAR, Number(q.get("year")) || thisYear)),

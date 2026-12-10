@@ -57,6 +57,8 @@ export default function Leaderboard() {
   const people = data ? matching(data.leaderboard, query) : [];
   const first = data?.leaderboard[0]?.[by] ?? 0;
   const me = data?.leaderboard.find((p) => isYou(p, you));
+  // A shared link (/u/<login>/ lands here with ?from=): their place, for someone else to see.
+  const shared = !you && params.from ? data?.leaderboard.find((p) => isYou(p, params.from)) : undefined;
   const photo = (p: Person) => !sample || isYou(p, you);
 
   // Just joined from Paddock: your totals are still on their way, so read again every few
@@ -154,7 +156,7 @@ export default function Leaderboard() {
                     {people.map((p) => {
                       const mine = isYou(p, you);
                       return (
-                        <TableRow key={p.login} id={p.login} data-login={p.login} className={cx("group", mine && "bg-you-row")}>
+                        <TableRow key={p.login} id={p.login} data-login={p.login} className={cx("group", (mine || p === shared) && "bg-you-row")}>
                           <TableCell className="ps-4! sm:ps-5!">
                             <Place place={p.place} />
                           </TableCell>
@@ -210,6 +212,11 @@ export default function Leaderboard() {
           ) : (
             ready && data.people > 0 && (me ? (
               <YourPlace me={me} data={data} by={by} onShare={() => setSharing(true)} onNotYou={picked ? () => choose(null) : undefined} />
+            ) : shared ? (
+              <>
+                <YourPlace me={shared} data={data} by={by} theirs />
+                <JoinCard you={you} people={data.leaderboard} onChoose={choose} />
+              </>
             ) : (
               <JoinCard you={you} people={data.leaderboard} onChoose={choose} />
             ))
