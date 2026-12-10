@@ -200,6 +200,20 @@ impl Machine {
         self.command(args).stdin(Stdio::null()).output().unwrap()
     }
 
+    /// Start the web app without a browser. If it doesn't start, say why: what the command said,
+    /// and the server's own log (a port in use, a timeout, a program the system called busy).
+    #[track_caller]
+    fn start(&self) -> Output {
+        let out = self.run(&["--no-open"]);
+        assert!(out.status.success(), "paddock --no-open failed:\n{}\n--- ui.log ---\n{}", text(&out), self.server_log());
+        out
+    }
+
+    /// The server's log, for a failure message: everything a started server wrote.
+    fn server_log(&self) -> String {
+        fs::read_to_string(self.state.join("ui.log")).unwrap_or_else(|e| format!("(no ui.log: {e})"))
+    }
+
     /// Run with `answers` typed on stdin.
     fn run_answering(&self, args: &[&str], answers: &str) -> Output {
         let mut child = self.command(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
@@ -613,7 +627,7 @@ fn rename_is_kept_outside_account_folders() {
     assert_eq!(find(&m.json(&["list", "--all", "--json"]), "aaaa0002")["name"], "job aaaa0002");
 
     // The page renames through the server.
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     let json = "Content-Type: application/json\r\n";
     let body = json!({ "account": "work", "sessionId": session_id, "title": "From the page" }).to_string();
@@ -644,7 +658,7 @@ fn pins_and_colours_are_kept_outside_account_folders() {
     m.agents("work", json!([job]));
     m.seal();
 
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     let pin = |body: Value| m.post("/api/pins", &token, "Content-Type: application/json\r\n", &body.to_string()).0;
     let read = |path: &str| -> Value { serde_json::from_str(&m.get(path, Some(&token), None).1).unwrap() };
@@ -706,7 +720,7 @@ fn usage_by_session_for_a_day() {
     fs::write(agents.join("workflows").join("wf_1").join("agent-a2.jsonl"), twice("msg_4", "2026-11-11T07:00:00.000Z", 5)).unwrap();
     m.seal();
 
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     let (_, body) = m.get("/api/history", Some(&token), None);
     let history: Value = serde_json::from_str(&body).unwrap();
@@ -747,7 +761,7 @@ fn wrapped_keeps_the_year_after_transcripts_are_gone() {
     fs::write(&file, transcript.join("\n")).unwrap();
     m.seal();
 
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     // 2026-01-01 00:00 UTC is hour 490896, 2027-01-01 hour 499656.
     let year = |m: &Machine, from: u32, to: u32| {
@@ -802,7 +816,7 @@ fn open_in_editor() {
     fs::write(project.join("aaaa0006-3333-4444-5555-666677778888.jsonl"), line.to_string()).unwrap();
     m.seal();
 
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     let (status, body) = m.get("/api/editors", Some(&token), None);
     assert_eq!(status, 200, "{body}");
@@ -883,7 +897,7 @@ fn project_logo() {
     }
     m.seal();
 
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     let icon = |folder: &str| m.get(&format!("/api/project/icon?folder={folder}"), Some(&token), None);
     // The page names the folder with a ~ and encodes it as a URL does.
@@ -946,7 +960,7 @@ fn spots_a_session_going_round_in_circles() {
     });
     m.seal();
 
-    assert!(m.run(&["--no-open"]).status.success());
+    m.start();
     let token = m.token();
     let verdict = |session: &str| {
         let (_, body) = m.get("/api/history", Some(&token), None);
@@ -1146,8 +1160,8 @@ fn server_guards_and_disconnect() {
     m.agents("work", json!([background("aaaa0001", "blocked", None)]));
     m.seal();
 
-    let started = m.run(&["--no-open"]);
-    assert!(started.status.success() && text(&started).contains("started"), "{}", text(&started));
+    let started = m.start();
+    assert!(text(&started).contains("started"), "{}", text(&started));
     let token = m.token();
 
     assert_eq!(m.get("/api/state", None, None).0, 401, "no token");
@@ -1653,16 +1667,17 @@ fn github_web_sign_in() {
     let mut m = Machine::new("github-web", 47829);
     m.seal();
     let calls: Calls = Arc::default();
-    let github = github_server(47830, calls.clone());
+    // Ports of their own: 47830 is the old-name test's, which can run at the same time.
+    let github = github_server(47836, calls.clone());
     // Paddock's sign-in server (index/src/auth.rs): a ticket for a key that is about to run out,
     // once; and renewing it.
-    let auth = json_server(47831, calls.clone(), |path, body| match path {
+    let auth = json_server(47837, calls.clone(), |path, body| match path {
         "/auth/redeem" if body.contains("\"ticket\":\"t-1\"") => json!({ "access_token": "ghu_one", "expires_in": 60, "refresh_token": "ghr_one", "refresh_token_expires_in": 15897600, "token_type": "bearer" }),
         "/auth/refresh" if body.contains("ghr_one") => json!({ "access_token": "ghu_two", "expires_in": 28800, "refresh_token": "ghr_two", "refresh_token_expires_in": 15897600, "token_type": "bearer" }),
         _ => json!({ "status": 400, "body": { "error": "This sign-in has expired or was already used." } }),
     });
     let started = m.command(&["--no-open"]).env("PADDOCK_GITHUB_BASE", &github).env("PADDOCK_INDEX_BASE", &auth).stdin(Stdio::null()).output().unwrap();
-    assert!(started.status.success(), "{}", text(&started));
+    assert!(started.status.success(), "{}\n--- ui.log ---\n{}", text(&started), m.server_log());
     let token = m.token();
     let json_body = "Content-Type: application/json\r\n";
     let status = || serde_json::from_str::<Value>(&m.get("/api/github", Some(&token), None).1).unwrap();
