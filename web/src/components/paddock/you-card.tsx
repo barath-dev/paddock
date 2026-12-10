@@ -1,6 +1,6 @@
 "use client";
 
-import { RiDownloadLine, RiRefreshLine } from "@remixicon/react";
+import { RiDownloadLine, RiRefreshLine, RiShareLine } from "@remixicon/react";
 import { Chip } from "@/components/base/badges/chip";
 import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { Meter } from "@/components/base/meter/meter";
@@ -31,7 +31,7 @@ function timesMiddle(value: number, middle: number) {
   return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1).replace(/\.0$/, "")}×`;
 }
 
-export function YourPlace({ me, data, by }: { me: Person; data: Index; by: Measure }) {
+export function YourPlace({ me, data, by, onShare }: { me: Person; data: Index; by: Measure; onShare?: () => void }) {
   const top = topShare(me.place, data.people);
   // The only one so far: no share to be ahead of, and you are the middle.
   const alone = data.people <= 1;
@@ -77,6 +77,11 @@ export function YourPlace({ me, data, by }: { me: Person; data: Index; by: Measu
           );
         })}
       </div>
+      {onShare && (
+        <Button variant="secondary" size="small" leadingIcon={RiShareLine} onClick={onShare} className="w-full justify-center">
+          Share my place
+        </Button>
+      )}
     </section>
   );
 }
