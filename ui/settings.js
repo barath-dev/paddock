@@ -537,10 +537,14 @@
     draw();
   }
 
-  // "#12 · top 4% by tokens of 1,204 people in 2026"
+  // The only one on the leaderboard so far: "top 100%" would say nothing, so say that instead.
+  const alone = (p) => Number(p && p.people) <= 1;
+
+  // "#12 · top 4% by tokens of 1,204 people in 2026", or "#1 · the first one on it in 2026"
   function placeLine(p) {
     if (!p || !p.tokens) return '';
-    return `#${Number(p.tokens.place).toLocaleString()} · top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'} in ${p.year}`;
+    if (alone(p)) return `#${Number(p.tokens.place).toLocaleString()} · the first one on it in ${p.year}`;
+    return `#${Number(p.tokens.place).toLocaleString()} · top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} people in ${p.year}`;
   }
 
   // Joining, in one click: with your GitHub name if GitHub is connected, or without it.
@@ -563,7 +567,7 @@
     } else {
       const p = x.place;
       body = [
-        p ? h('p', {}, h('strong', {}, placeLine(p)), h('span', { class: 'st-hint' }, ` · top ${p.days.top}% by days, ${p.streak.top}% by streak`))
+        p ? h('p', {}, h('strong', {}, placeLine(p)), !alone(p) && h('span', { class: 'st-hint' }, ` · top ${p.days.top}% by days, ${p.streak.top}% by streak`))
           : h('p', { class: 'st-hint', role: 'status' }, 'Working out your place…'),
         h('p', { class: 'st-hint' }, x.sending ? 'Sending this year’s totals…' : x.sentAt ? `Sent ${since(x.sentAt)}. Sent again once a day while Paddock is open.` : ''),
         x.note && h('p', { class: 'st-hint st-warn' }, x.note),
@@ -1230,7 +1234,9 @@
           blocked && icon('trophy'), 'See the leaderboard');
         parts.push(
           h('h3', { id: 'cc-connect-title' }, p ? `You’re #${Number(p.tokens.place).toLocaleString()} in ${p.year}` : 'You’ve joined'),
-          p ? h('p', {}, `Top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'}, top ${p.days.top}% by days used.`)
+          p ? h('p', {}, alone(p)
+            ? 'You’re the first one on it: no one else has joined yet.'
+            : `Top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} people, top ${p.days.top}% by days used.`)
             : h('p', { class: 'st-hint' }, aiIndex.error || 'Your place shows in Settings › You once it’s in.'),
           boardTab && h('p', { class: 'st-hint' }, 'Your place on the leaderboard is open in a new tab.'),
           aiIndex.note && h('p', { class: 'st-hint st-warn' }, aiIndex.note),

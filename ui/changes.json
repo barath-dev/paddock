@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.14.1",
+    "date": "2026-12-10",
+    "title": "The first one on the leaderboard",
+    "notes": [
+      "While you're the only one on the leaderboard, Paddock says you're the first one on it, in Settings › You, after joining and on Wrapped's last slide, instead of “top 100%”."
+    ]
+  },
+  {
     "version": "2.14.0",
     "date": "2026-12-10",
     "title": "From installing to your place on the leaderboard",
