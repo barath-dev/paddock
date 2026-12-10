@@ -299,8 +299,10 @@
   let github = null;          // /api/github
   let githubPoll = null;
 
+  const githubWaiting = (g) => Boolean(g && ((g.signIn && !g.signIn.error) || g.webWaiting));
+
   async function loadGithub() {
-    const waiting = github && github.signIn && !github.signIn.error;
+    const waiting = githubWaiting(github);
     try {
       github = await api('/api/github');
     } catch (err) {
@@ -311,9 +313,9 @@
     if (win && section === 'accounts') draw();
   }
 
-  // While a code waits to be entered, ask every two seconds whether it has been.
+  // While a code waits to be entered, or the browser is on GitHub, ask every two seconds.
   function watchGithub() {
-    const waiting = github && github.signIn && !github.signIn.error;
+    const waiting = githubWaiting(github);
     if (waiting && !githubPoll) githubPoll = setInterval(loadGithub, 2000);
     if (!waiting && githubPoll) {
       clearInterval(githubPoll);
@@ -328,6 +330,22 @@
       draw();
       win.querySelector('[data-fk="st-gh-open"]')?.focus();
     } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  // Sign in with GitHub on the web: GitHub opens in a new tab, which comes back to Paddock.
+  async function signInGithub() {
+    // Opened now, while the click still counts, so no pop-up blocker stops it.
+    const tab = window.open('', '_blank');
+    try {
+      github = await api('/api/github/connect-web', {});
+      if (tab) tab.location.href = github.url;
+      else window.location.href = github.url;
+      watchGithub();
+      draw();
+    } catch (err) {
+      if (tab) tab.close();
       toast(err.message, 'error');
     }
   }
@@ -402,12 +420,21 @@
           h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-cancel', onclick: cancelGithub }, 'Cancel')),
         h('p', { class: 'st-hint', role: 'status' }, `Waiting for you on GitHub. The code works until ${until}.`),
       ];
+    } else if (g.webWaiting) {
+      body = [
+        h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub, in the new tab. Approve Paddock there and it connects by itself.'),
+        h('div', { class: 'st-buttons' },
+          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-gh-web', onclick: signInGithub }, icon('log-in'), 'Open GitHub again'),
+          h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-code', onclick: connectGithub }, 'Use a code instead'),
+          h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-cancel', onclick: cancelGithub }, 'Cancel')),
+      ];
     } else {
       body = [
         g.signIn && g.signIn.error && h('p', { class: 'st-hint st-warn' }, g.signIn.error),
         !g.signIn && g.signedOut && h('p', { class: 'st-hint st-warn' }, g.signedOut),
         h('div', { class: 'st-buttons' },
-          h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-gh-connect', onclick: connectGithub }, icon('log-in'), g.signIn ? 'Try again' : 'Connect GitHub…')),
+          h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-gh-web', onclick: signInGithub }, icon('log-in'), 'Sign in with GitHub'),
+          h('button', { type: 'button', class: 'st-btn st-btn-text', 'data-fk': 'st-gh-connect', onclick: connectGithub, title: 'GitHub’s code sign-in: works even when Paddock’s sign-in server can’t be reached' }, g.signIn ? 'Try the code again' : 'Use a code instead')),
       ];
     }
     return h('section', { class: 'st-group' },

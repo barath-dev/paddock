@@ -649,6 +649,7 @@ impl App {
             "/api/update/install" => self.update_now(),
             // GitHub, with basic access: the sign-in waits in the background (see github.rs).
             "/api/github/connect" => github::connect(),
+            "/api/github/connect-web" => github::connect_web(self.port),
             "/api/github/disconnect" => github::disconnect(),
             "/api/github/refresh" => {
                 // A failed fetch is shown in the status, not as a failed request.
@@ -780,6 +781,36 @@ fn respond(request: Request, status: u16, content_type: &str, body: Vec<u8>) {
     let _ = request.respond(response);
 }
 
+/// For the way back from GitHub: logged by its path alone, since its query holds a state and a
+/// ticket.
+fn respond_quietly(request: Request, status: u16, location: Option<&str>, content_type: &str, body: Vec<u8>) {
+    eprintln!("{} GET {} {}", log_stamp(), request.url().split('?').next().unwrap_or(""), status);
+    let mut response = Response::from_data(body).with_status_code(status);
+    let headers = [
+        ("Content-Type", content_type),
+        ("Cache-Control", "no-store"),
+        ("X-Content-Type-Options", "nosniff"),
+        ("Referrer-Policy", "no-referrer"),
+        ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"),
+    ];
+    for (name, value) in headers.into_iter().chain(location.map(|l| ("Location", l))) {
+        if let Ok(h) = Header::from_bytes(name.as_bytes(), value.as_bytes()) {
+            response.add_header(h);
+        }
+    }
+    let _ = request.respond(response);
+}
+
+/// A short page when signing in did not work, with the way back.
+fn signed_in_page(why: &str) -> String {
+    let why = why.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    format!(
+        "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>GitHub not connected</title>\
+         <body style=\"font:17px/1.5 system-ui,sans-serif;max-width:34em;margin:12vh auto;padding:0 20px\">\
+         <h1 style=\"font-size:26px\">GitHub is not connected</h1><p>{why}</p><p><a href=\"/\">Back to Paddock</a></p></body>"
+    )
+}
+
 fn respond_json(request: Request, status: u16, value: &Value) {
     respond(request, status, "application/json", value.to_string().into_bytes());
 }
@@ -812,6 +843,17 @@ fn handle(app: &App, mut request: Request) {
     let host_ok = host == format!("127.0.0.1:{}", app.port) || host == format!("localhost:{}", app.port);
     let is_get = *request.method() == Method::Get;
 
+    // The browser's way back from signing in with GitHub on the web. It carries no key: it is
+    // let in by the state this Paddock made for that sign-in, and only once.
+    if is_get && path == "/github/signed-in" {
+        if !host_ok {
+            return respond(request, 403, "text/plain", b"Forbidden host.".to_vec());
+        }
+        return match github::web_signed_in(&query) {
+            Ok(()) => respond_quietly(request, 303, Some("/"), "text/plain", Vec::new()),
+            Err(e) => respond_quietly(request, 400, None, "text/html; charset=utf-8", signed_in_page(&e.0).into_bytes()),
+        };
+    }
     if is_get && !path.starts_with("/api/") {
         return match static_file(&path) {
             _ if !host_ok => respond(request, 403, "text/plain", b"Forbidden host.".to_vec()),

@@ -31,8 +31,9 @@ pub const LEADERBOARD_URL: &str = "https://paddockcli.com/#leaderboard";
 const SEND_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_MS: i64 = 60 * 60 * 1000;
 
-/// PADDOCK_INDEX_BASE sends every request somewhere else, for the tests.
-fn base() -> String {
+/// PADDOCK_INDEX_BASE sends every request somewhere else, for the tests. Signing in with
+/// GitHub on the web goes through the same server (see github.rs).
+pub(crate) fn base() -> String {
     setting("INDEX_BASE").map(|b| b.to_string_lossy().trim_end_matches('/').to_string()).unwrap_or_else(|| "https://api.paddockcli.com".into())
 }
 

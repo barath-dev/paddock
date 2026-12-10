@@ -8,8 +8,12 @@ services:
     container_name: paddock-index
     restart: unless-stopped
     # DATABASE_URL: the paddock login, which can use only the paddock schema. Made once on the
-    # server and never in the repository.
-    env_file: .env
+    # server and never in the repository. github.env: the GitHub App's client secret, written by
+    # the deploy from a repository secret; without it, signing in on the web is off.
+    env_file:
+      - path: .env
+      - path: github.env
+        required: false
     environment:
       PORT: "8080"
     networks: [tms]

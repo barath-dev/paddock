@@ -31,6 +31,25 @@ Rows that haven't been sent again in two years are deleted automatically.
 The numbers are what each Paddock reports. The server checks they are possible (no year has 367
 days, and a streak can't be longer than the days used) but cannot prove them.
 
+## Signing in with GitHub
+
+GitHub's web sign-in needs the app's client secret to turn a code into a key. A secret can't
+be kept inside a program everyone downloads, so this server keeps it (`GITHUB_CLIENT_SECRET`)
+and does that one step for Paddock (`src/auth.rs`):
+
+1. Paddock opens `/auth/github` with a random state of its own and its port.
+2. The server sends the browser to GitHub, with PKCE.
+3. GitHub sends it back to `/auth/callback`, and the server turns the code into a key.
+4. The server sends the browser on to `http://127.0.0.1:<port>/github/signed-in` with a one-time
+   ticket. The key itself is never in an address.
+5. Paddock redeems the ticket at `/auth/redeem` over HTTPS and keeps the key on the person's
+   computer.
+
+Keys made this way are renewed through `/auth/refresh`. Nothing is written down: sign-ins in
+progress and tickets live in memory for minutes, and keys pass through without being kept.
+Paddock's code-based sign-in (GitHub's device flow) needs none of this, and stays as the
+fallback.
+
 ## API
 
 | | |
@@ -39,6 +58,9 @@ days, and a streak can't be longer than the days used) but cannot prove them.
 | `GET /v1/index?year=2026` | How many joined, the middle of each measure, and the top 50 of those shown |
 | `POST /v1/me` | A computer's year in (see `src/check.rs`); its place out: for tokens, days, streak and commits with Claude, `{ "place": 12, "top": 4.1 }` (top 4.1%) |
 | `POST /v1/me/delete` | `{ "id", "secret" }`: everything that computer sent, gone |
+| `GET /auth/github`, `GET /auth/callback` | Signing in with GitHub on the web (above) |
+| `POST /auth/redeem` | `{ "ticket", "state" }`: the key, once |
+| `POST /auth/refresh` | `{ "refreshToken" }`: a new key for one made by signing in on the web |
 
 At most 6 writes and 60 reads a minute from one address.
 
@@ -49,6 +71,9 @@ Settings come from the environment:
 - `PORT` (default `8080`)
 - `ALLOW_ORIGIN` (default `https://paddockcli.com`)
 - `GITHUB_API` (default `https://api.github.com`)
+- for signing in: `GITHUB_CLIENT_SECRET` (without it, web sign-in is off), `GITHUB_CLIENT_ID`
+  (Paddock's GitHub App), `PUBLIC_URL` (default `https://api.paddockcli.com`) and `GITHUB_WEB`
+  (default `https://github.com`)
 
 It makes its one table when it starts.
 
@@ -87,3 +112,5 @@ with these repository secrets:
 - `VPS_HOST`
 - `VPS_KNOWN_HOSTS`: the server's host key
 - `PADDOCK_DEPLOY_KEY`: a key used only for this
+- `PADDOCK_GITHUB_CLIENT_SECRET`: the GitHub App's client secret. The deploy writes it over
+  SSH's input into `/opt/paddock/github.env` (mode 600).
