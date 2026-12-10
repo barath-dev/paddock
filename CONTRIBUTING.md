@@ -51,6 +51,7 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `src/team.rs` | Teams of sub-agents |
 | `src/cli.rs` | The `paddock` command line |
 | `src/github.rs` | Connecting GitHub (device flow, no permissions) and the public year it reads |
+| `src/index.rs` | Joining the global AI index: this year's totals out once a day, the place back |
 | `src/wrapped.rs` | Wrapped: each conversation's totals kept in `wrapped.json`, the year's figures, and `git log` in the project folders |
 | `src/update.rs` | Updating itself from GitHub releases |
 | `src/os/` | Everything that differs between macOS, Linux and Windows |
@@ -62,6 +63,7 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `ui/art.js` | The covers made from a project's name, for the Player layout and Wrapped |
 | `ui/sky.js` | The 3D usage model, drawn on a canvas |
 | `ui/settings.js` | The Settings window, shared by every layout |
+| `index/` | The global AI index server (its own crate), its tests against PostgreSQL, and its deploy beside TMS |
 | `site/` | The homepage, published to GitHub Pages by `.github/workflows/pages.yml` when it changes on main |
 | `docs/record-demo/` | The demo films and the homepage's pictures, made from a made-up home folder |
 | `tests/e2e.rs` | End-to-end tests; `tests/support/fake_claude.rs` stands in for `claude`, and small servers in it for GitHub |

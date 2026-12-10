@@ -29,6 +29,7 @@
       <a href="#looks">Layouts</a>
       <a href="#does">Try it</a>
       <a href="#wrapped">Wrapped</a>
+      <a href="#leaderboard">Leaderboard</a>
       <a href="#usage">Usage</a>
       <a href="#never">Promises</a>
       <a href="#install">Install</a>
@@ -232,6 +233,30 @@
         <button type="button" class="story-zone story-prev" data-step="-1" aria-label="Previous slide"></button>
         <button type="button" class="story-zone story-next" data-step="1" aria-label="Next slide"></button>
         <p class="story-note">Made-up numbers</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-alt" id="leaderboard" aria-labelledby="board-title">
+    <div class="wrap">
+      <div class="band-head">
+        <h2 id="board-title">The global AI index</h2>
+        <p>Where your year with Claude Code and Codex sits among everyone who joined, and the people who chose to be shown.</p>
+      </div>
+      <div class="board" data-board>
+        <dl class="board-kpis">
+          <div><dt>People in <span data-board-year>2026</span></dt><dd data-board-people>–</dd></div>
+          <div><dt>Middle: tokens</dt><dd data-board-middle="tokens">–</dd></div>
+          <div><dt>Middle: days used</dt><dd data-board-middle="days">–</dd></div>
+          <div><dt>Middle: longest streak</dt><dd data-board-middle="streak">–</dd></div>
+        </dl>
+        <div class="board-table">
+          <table>
+            <thead><tr><th scope="col">#</th><th scope="col">GitHub</th><th scope="col">Tokens</th><th scope="col">Days</th><th scope="col">Streak</th><th scope="col">Commits with Claude</th><th scope="col">Top model</th></tr></thead>
+            <tbody data-board-rows><tr><td colspan="7" class="board-note">Reading the leaderboard…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="board-how">Join from <b>Settings › Accounts › Global AI index</b> in Paddock. It sends only this year’s totals, once a day (tokens, days, streak, busiest hour, counts, commits and your top model), never prompts or project names. Your GitHub name appears here only if you choose, and only once GitHub confirms it’s yours. Leave any time to delete what you sent. The server is open source, in <a href="https://github.com/barath-dev/paddock/tree/main/index">index/</a>.</p>
       </div>
     </div>
   </section>

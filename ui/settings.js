@@ -150,6 +150,7 @@
 
   async function load() {
     loadGithub();
+    loadIndex();
     try {
       data = await api('/api/state');
     } catch (err) {
@@ -287,6 +288,7 @@
           h('span', { class: 'st-dot', style: { '--acct': accountColor(a.name) } }), h('strong', {}, a.name), h('code', {}, a.dir),
           h('button', { type: 'button', class: 'st-btn', onclick: () => restoreAccount(a) }, icon('rotate-ccw'), 'Restore')))),
       githubGroup(),
+      indexGroup(),
     ];
   }
 
@@ -411,6 +413,117 @@
     return h('section', { class: 'st-group' },
       h('h4', {}, 'GitHub'),
       h('p', { class: 'st-hint' }, 'Adds your public GitHub year to your Wrapped, and your name if you join the leaderboard. Paddock asks for no permissions: it sees only what anyone can see on your profile, and it can’t see or change your repositories.'),
+      body);
+  }
+
+  // ---------------------------------------------------------- the AI index
+  // Paddock's global AI index (src/index.rs, index/): off until joined. Once a day this year's
+  // totals go to api.paddockcli.com and the place comes back. The id and secret never come here.
+
+  let aiIndex = null;         // /api/index
+  const offset = () => -new Date().getTimezoneOffset();
+
+  async function loadIndex() {
+    try {
+      aiIndex = await api('/api/index');
+    } catch (err) {
+      aiIndex = { failed: err.message };
+    }
+    if (win && section === 'accounts') draw();
+  }
+
+  const SENT = ['tokens: all of them, without cache reads, and output', 'days used and your longest streak', 'your busiest hour',
+    'how many conversations, prompts and projects', 'your commits, and those Claude co-wrote', 'the model you used most'];
+
+  async function joinIndex() {
+    const named = github && github.connected;
+    const show = h('input', { type: 'checkbox', checked: false, disabled: !named });
+    const ok = await ask({
+      title: 'Join the global AI index?',
+      body: [
+        h('p', {}, 'Once a day while Paddock is open, these totals for this year go to api.paddockcli.com:'),
+        h('ul', { class: 'st-list' }, SENT.map((line) => h('li', {}, line))),
+        h('p', {}, 'Never your prompts, project or folder names, or paths. You get back where your year sits among everyone who joined.'),
+        h('label', { class: 'st-choice' }, show, h('span', {}, named ? `Show me on the leaderboard as @${github.login}` : 'Show me on the leaderboard (connect GitHub first, to confirm your name)')),
+        h('p', { class: 'st-hint' }, 'Leave the index any time: everything this computer sent is deleted from the server.'),
+      ],
+      confirmLabel: 'Join',
+      onConfirm: async () => { aiIndex = await api('/api/index/join', { show: show.checked, offset: offset() }); },
+    });
+    if (ok) toast(aiIndex.place ? `Joined. ${placeLine(aiIndex.place)}.` : 'Joined the index.');
+    draw();
+  }
+
+  async function showOnBoard(on) {
+    try {
+      aiIndex = await api('/api/index/join', { show: on, offset: offset() });
+      toast(on ? 'You’re on the leaderboard.' : 'You’re off the leaderboard. Your place still counts in the index.');
+    } catch (err) {
+      toast(err.message, 'error');
+      await loadIndex();
+    }
+    draw();
+  }
+
+  async function sendIndex() {
+    try {
+      aiIndex = await api('/api/index/send', { offset: offset() });
+      toast('Sent.');
+    } catch (err) {
+      toast(err.message, 'error');
+      await loadIndex();
+    }
+    draw();
+  }
+
+  async function leaveIndex() {
+    const ok = await ask({
+      title: 'Leave the global AI index?',
+      body: [h('p', {}, 'Everything this computer sent is deleted from the server, for every year, and Paddock stops sending.')],
+      confirmLabel: 'Leave and delete',
+      danger: true,
+      onConfirm: async () => { aiIndex = await api('/api/index/leave', {}); },
+    });
+    if (ok) toast('Left the index. What this computer sent is deleted.');
+    draw();
+  }
+
+  // "Top 4% by tokens of 1,204 people in 2026"
+  function placeLine(p) {
+    if (!p || !p.tokens) return '';
+    return `Top ${p.tokens.top}% by tokens of ${Number(p.people).toLocaleString()} ${p.people === 1 ? 'person' : 'people'} in ${p.year}`;
+  }
+
+  function indexGroup() {
+    const x = aiIndex;
+    const named = github && github.connected;
+    let body;
+    if (!x) body = h('p', { class: 'st-hint' }, 'Looking…');
+    else if (x.failed) body = h('p', { class: 'st-error' }, x.failed);
+    else if (!x.joined) {
+      body = h('div', { class: 'st-buttons' },
+        h('button', { type: 'button', class: 'st-btn st-btn-primary', 'data-fk': 'st-index-join', onclick: joinIndex }, icon('chart-column'), 'Join the index…'),
+        h('a', { class: 'st-btn st-btn-text', href: x.leaderboardUrl, target: '_blank', rel: 'noopener noreferrer' }, 'See the leaderboard'));
+    } else {
+      const p = x.place;
+      body = [
+        p ? h('p', {}, h('strong', {}, placeLine(p)), h('span', { class: 'st-hint' }, ` · top ${p.days.top}% by days, ${p.streak.top}% by streak`)) : null,
+        h('p', { class: 'st-hint' }, x.sentAt ? `Sent ${since(x.sentAt)}. Sent again once a day while Paddock is open.` : 'Sending…'),
+        x.error && h('p', { class: 'st-hint st-warn' }, x.error),
+        h('div', { class: 'st-choices' },
+          h('label', { class: 'st-choice' },
+            h('input', { type: 'checkbox', 'data-fk': 'st-index-show', checked: Boolean(x.show), disabled: !named && !x.show, onchange: (event) => showOnBoard(event.target.checked) }),
+            h('span', {}, named ? `Show me on the leaderboard as @${github.login}` : 'Show me on the leaderboard (connect GitHub above to confirm your name)'))),
+        h('div', { class: 'st-buttons' },
+          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-index-send', onclick: sendIndex }, icon('rotate-cw'), 'Send now'),
+          h('a', { class: 'st-btn', href: x.leaderboardUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('chart-column'), 'See the leaderboard'),
+          h('span', { class: 'st-spacer' }),
+          h('button', { type: 'button', class: 'st-btn', 'data-fk': 'st-index-leave', onclick: leaveIndex }, icon('unplug'), 'Leave…')),
+      ];
+    }
+    return h('section', { class: 'st-group' },
+      h('h4', {}, 'Global AI index'),
+      h('p', { class: 'st-hint' }, 'See where your year sits among everyone who joined, like “top 4% by tokens”, and choose whether your GitHub name is on the leaderboard. Only totals are sent, never prompts or project names. Off until you join.'),
       body);
   }
 

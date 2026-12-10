@@ -171,6 +171,7 @@ impl Machine {
             // Never ask GitHub from a test: a port nothing listens on fails at once.
             .env("PADDOCK_UPDATE_BASE", "http://127.0.0.1:9")
             .env("PADDOCK_GITHUB_BASE", "http://127.0.0.1:9")
+            .env("PADDOCK_INDEX_BASE", "http://127.0.0.1:9")
             .current_dir(&self.home);
         cmd
     }
@@ -1462,4 +1463,116 @@ fn github_sign_in() {
     assert_eq!(now["connected"], false);
     assert!(now["figures"].is_null());
     assert!(!file.exists() && !m.state.join("github-stats.json").exists());
+}
+
+/// A stand-in for the global AI index (index/): takes a year and answers a place; deletes.
+fn index_server(port: u16, calls: Calls) -> String {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut request = Vec::new();
+            let mut buf = [0u8; 4096];
+            let mut head_end = None;
+            loop {
+                if head_end.is_none() {
+                    head_end = request.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4);
+                }
+                if let Some(end) = head_end {
+                    let head = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+                    let length = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+                    if request.len() >= end + length {
+                        break;
+                    }
+                }
+                match stream.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => request.extend_from_slice(&buf[..n]),
+                }
+            }
+            let end = head_end.unwrap_or(request.len());
+            let head = String::from_utf8_lossy(&request[..end]).to_string();
+            let body = String::from_utf8_lossy(&request[end..]).to_string();
+            let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+            calls.lock().unwrap().push((path.clone(), String::new(), body));
+            let place = |n: i64| json!({ "place": n, "top": n as f64 * 10.0 });
+            let answer = match path.as_str() {
+                "/v1/me" => json!({ "year": 2026, "people": 10, "tokens": place(2), "days": place(3), "streak": place(4), "claudeCommits": place(5), "shown": false, "login": null }),
+                "/v1/me/delete" => json!({ "deleted": 1 }),
+                _ => json!({ "error": "Not found." }),
+            }
+            .to_string();
+            let _ = stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len()).as_bytes());
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+#[test]
+fn joins_the_global_index_with_totals_only() {
+    let mut m = Machine::new("index", 47827);
+    let project = m.account("work").join("projects").join("-work-app");
+    fs::create_dir_all(&project).unwrap();
+    let transcript = [
+        r#"{"type":"user","cwd":"/work/app","timestamp":"2026-11-10T06:20:00.000Z","message":{"role":"user","content":"commit the login fix and push"}}"#,
+        r#"{"type":"assistant","timestamp":"2026-11-10T06:30:00.000Z","message":{"model":"claude-opus-5-5","id":"msg_1","usage":{"input_tokens":1,"output_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}"#,
+    ];
+    fs::write(project.join("aaaa0006-3333-4444-5555-666677778888.jsonl"), transcript.join("\n")).unwrap();
+    m.seal();
+    let calls: Calls = Arc::default();
+    let base = index_server(47828, calls.clone());
+    let started = m.command(&["--no-open"]).env("PADDOCK_INDEX_BASE", &base).stdin(Stdio::null()).output().unwrap();
+    assert!(started.status.success(), "{}", text(&started));
+    let token = m.token();
+    let json_body = "Content-Type: application/json\r\n";
+    let (_, body) = m.get("/api/index", Some(&token), None);
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["joined"], false, "off until joined");
+    assert!(calls.lock().unwrap().is_empty(), "nothing is sent before joining");
+
+    // Joining sends this year's totals, in India's time, and keeps the place.
+    let (code, body) = m.post("/api/index/join", &token, json_body, r#"{"show":false,"offset":330}"#);
+    assert_eq!(code, 200, "{body}");
+    let status: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(status["joined"], true);
+    assert_eq!(status["place"]["tokens"]["top"], 20.0);
+    assert!(status.get("id").is_none() && status.get("secret").is_none() && !body.contains("secret"), "the page never sees them: {body}");
+
+    let sent = calls.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].0, "/v1/me");
+    let year: Value = serde_json::from_str(&sent[0].2).unwrap();
+    let keys = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>().join(" ");
+    assert_eq!(keys(&year), "figures github id secret show version year");
+    assert_eq!(
+        keys(&year["figures"]),
+        "claudeCommits commits conversations days fresh output peakHour projects prompts streak tokens topModel"
+    );
+    assert_eq!(year["figures"]["tokens"], 101);
+    assert_eq!(year["figures"]["days"], 1);
+    assert_eq!(year["figures"]["peakHour"], 11, "the 06:00 UTC hour starts at 11:30 in India, as Wrapped counts it");
+    assert_eq!(year["figures"]["topModel"], "claude-opus-5-5");
+    assert_eq!(year["github"], Value::Null);
+    assert!(!sent[0].2.contains("work/app") && !sent[0].2.contains("login fix"), "no folder, no prompt: {}", sent[0].2);
+    let saved = m.state.join("index.json");
+    assert!(saved.is_file());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&saved).unwrap().permissions().mode() & 0o777, 0o600, "only its owner can read the secret");
+    }
+
+    // Being shown needs GitHub connected, to confirm the name.
+    let (code, body) = m.post("/api/index/join", &token, json_body, r#"{"show":true,"offset":330}"#);
+    assert_ne!(code, 200, "{body}");
+    assert!(body.contains("GitHub"), "{body}");
+
+    // Leaving deletes what this computer sent, with its own id and secret, and forgets them.
+    let (code, body) = m.post("/api/index/leave", &token, json_body, "{}");
+    assert_eq!(code, 200, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["joined"], false);
+    let sent = calls.lock().unwrap().clone();
+    let delete = sent.iter().find(|c| c.0 == "/v1/me/delete").expect("a delete");
+    let delete: Value = serde_json::from_str(&delete.2).unwrap();
+    assert_eq!((delete["id"].clone(), delete["secret"].clone()), (year["id"].clone(), year["secret"].clone()));
+    assert!(!saved.exists());
 }

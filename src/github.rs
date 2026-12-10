@@ -12,7 +12,7 @@
 //! standard input, so the key never appears in the list of processes.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -92,15 +92,20 @@ fn form(fields: &[(&str, &str)]) -> String {
     fields.iter().map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect::<Vec<_>>().join("&")
 }
 
-enum Body<'a> {
+pub(crate) enum Body<'a> {
     Form(&'a [(&'a str, &'a str)]),
     Json(&'a Value),
 }
 
 /// One request to GitHub: the HTTP status and the JSON answer.
 fn request(url: &str, body: Body, key: Option<&str>) -> Result<(u16, Value)> {
+    fetch("GitHub", url, body, key)
+}
+
+/// One request to a service (GitHub, or Paddock's index): the HTTP status and the JSON answer.
+pub(crate) fn fetch(service: &str, url: &str, body: Body, key: Option<&str>) -> Result<(u16, Value)> {
     let Some(curl) = os::which("curl") else {
-        return err("Connecting GitHub needs curl, which was not found on this computer.");
+        return err(format!("Reaching {service} needs curl, which was not found on this computer."));
     };
     let agent = format!("{NAME}/{}", env!("CARGO_PKG_VERSION"));
     let mut config = vec![
@@ -128,7 +133,7 @@ fn request(url: &str, body: Body, key: Option<&str>) -> Result<(u16, Value)> {
     cmd.args(["--config", "-"]);
     let out = proc::run_with_input(&mut cmd, config.join("\n").as_bytes(), TIMEOUT + Duration::from_secs(5))?;
     if !out.ok {
-        return err(format!("Could not reach GitHub: {}", out.last_line()));
+        return err(format!("Could not reach {service}: {}", out.last_line()));
     }
     let (answer, status) = out.stdout.rsplit_once('\n').unwrap_or(("", out.stdout.as_str()));
     let status = status.trim().parse::<u16>().unwrap_or(0);
@@ -156,15 +161,21 @@ fn saved() -> Option<Value> {
     Some(store::read_json_or_null(&key_file())).filter(Value::is_object)
 }
 
-/// Written so that no other user of the computer can read it, at any moment.
 fn save(value: &Value) -> Result<()> {
+    save_private(&key_file(), value)
+}
+
+/// Written so that no other user of the computer can read it, at any moment.
+pub(crate) fn save_private(path: &Path, value: &Value) -> Result<()> {
     fs::create_dir_all(state_dir())?;
-    let tmp = state_file("github.json.tmp");
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
     let text = serde_json::to_string_pretty(value).map_err(|e| Error(e.to_string()))? + "\n";
     fs::write(&tmp, "")?;
     os::restrict_to_owner(&tmp)?;
     fs::write(&tmp, text)?;
-    fs::rename(&tmp, key_file())?;
+    fs::rename(&tmp, path)?;
     Ok(())
 }
 
@@ -185,7 +196,7 @@ static RENEWING: Mutex<()> = Mutex::new(());
 
 /// The key for a request, renewed first when it is about to run out; None when GitHub is
 /// not connected.
-fn key() -> Result<Option<String>> {
+pub(crate) fn key() -> Result<Option<String>> {
     // One renewal at a time: GitHub replaces the refresh token, so a second would fail.
     let _one = RENEWING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let Some(mut saved) = saved() else { return Ok(None) };
