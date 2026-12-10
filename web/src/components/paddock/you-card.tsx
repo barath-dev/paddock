@@ -1,13 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { RiDownloadLine, RiRefreshLine, RiShareLine } from "@remixicon/react";
 import { Chip } from "@/components/base/badges/chip";
 import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { Meter } from "@/components/base/meter/meter";
+import { SearchField } from "@/components/base/search-field/search-field";
 import { ProgressBar } from "@/components/base/progress/progress";
 import { cx } from "@/utils/cx";
 import { MEASURES, ORDER, type Index, type Measure, type Person } from "./data";
-import { PersonAvatar, Profile, YouTag } from "./parts";
+import { matching, PersonAvatar, Profile, YouTag } from "./parts";
 import { peopleCount, topShare } from "./use-index";
 
 /**
@@ -31,7 +33,20 @@ function timesMiddle(value: number, middle: number) {
   return x >= 10 ? `${Math.round(x)}×` : `${x.toFixed(1).replace(/\.0$/, "")}×`;
 }
 
-export function YourPlace({ me, data, by, onShare }: { me: Person; data: Index; by: Measure; onShare?: () => void }) {
+export function YourPlace({
+  me,
+  data,
+  by,
+  onShare,
+  onNotYou,
+}: {
+  me: Person;
+  data: Index;
+  by: Measure;
+  onShare?: () => void;
+  /** Picked on this page with "This is me": a way to take it back. */
+  onNotYou?: () => void;
+}) {
   const top = topShare(me.place, data.people);
   // The only one so far: no share to be ahead of, and you are the middle.
   const alone = data.people <= 1;
@@ -82,15 +97,37 @@ export function YourPlace({ me, data, by, onShare }: { me: Person; data: Index; 
           Share my place
         </Button>
       )}
+      {onNotYou && (
+        <button
+          type="button"
+          onClick={onNotYou}
+          className="-mt-2 self-center rounded-sm text-caption-1-medium text-text-tertiary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          Not you?
+        </button>
+      )}
     </section>
   );
 }
 
 /**
  * When you aren't on it: how to join. `late`: you've just joined, but your totals still hadn't
- * arrived after a minute of waiting.
+ * arrived after a minute of waiting. With `people` and `onChoose`, a visitor can also find their
+ * own name and pick it ("This is me"), to see their card and share it.
  */
-export function JoinCard({ you, late = false }: { you: string; late?: boolean }) {
+export function JoinCard({
+  you,
+  late = false,
+  people,
+  onChoose,
+}: {
+  you: string;
+  late?: boolean;
+  people?: Person[];
+  onChoose?: (login: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const found = people && query.trim() ? matching(people, query).slice(0, 5) : [];
   return (
     <section className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
       <p className="text-title-3-medium text-text-primary">{you ? `@${you} isn’t shown yet` : "Where are you on it?"}</p>
@@ -105,10 +142,40 @@ export function JoinCard({ you, late = false }: { you: string; late?: boolean })
         </>
       ) : (
         <>
-          <p className="text-body-regular text-text-secondary">
-            Join from Paddock, in Settings › You. Paddock opens this page with your row picked out, and keeps your place up to date each day.
-          </p>
-          <ButtonLink href="/#install" variant="primary" size="small" leadingIcon={RiDownloadLine} className="self-start">
+          {onChoose && people && !you ? (
+            <>
+              <p className="text-body-regular text-text-secondary">Already on it? Find your GitHub name to see your card and share it.</p>
+              <SearchField aria-label="Find your name" placeholder="Your GitHub name" size="small" value={query} onChange={setQuery} />
+              {query.trim() && (
+                <ul className="flex flex-col gap-1" aria-label="Matching names">
+                  {found.length ? (
+                    found.map((p) => (
+                      <li key={p.login}>
+                        <button
+                          type="button"
+                          onClick={() => onChoose(p.login)}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start outline-none transition-colors duration-150 hover:bg-background-secondary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                        >
+                          <PersonAvatar login={p.login} photo={false} size="xs" />
+                          <span className="min-w-0 flex-1 truncate text-body-medium text-text-primary">@{p.login}</span>
+                          <span className="text-caption-1-medium text-text-tertiary tabular-nums">#{p.place}</span>
+                          <span className="text-caption-1-semibold text-accent-600">This is me</span>
+                        </button>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-2.5 py-1 text-caption-1-regular text-text-tertiary">No one shown by that name.</li>
+                  )}
+                </ul>
+              )}
+              <p className="text-caption-1-regular text-text-tertiary">Not on it yet? Join from Paddock, in Settings › You.</p>
+            </>
+          ) : (
+            <p className="text-body-regular text-text-secondary">
+              Join from Paddock, in Settings › You. Paddock opens this page with your row picked out, and keeps your place up to date each day.
+            </p>
+          )}
+          <ButtonLink href="/#install" variant={onChoose && !you ? "secondary" : "primary"} size="small" leadingIcon={RiDownloadLine} className="self-start">
             Get Paddock
           </ButtonLink>
         </>
