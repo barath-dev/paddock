@@ -378,6 +378,53 @@
     requestAnimationFrame(step);
   }
 
+  // ---------------------------------------------------------- the leaderboard
+  const boardRoot = document.querySelector('[data-board]');
+  if (boardRoot) board(boardRoot);
+
+  // Read live from the index (index/ in the repository). ?index=<address> reads another one,
+  // to try the page against a server on this computer.
+  async function board(root) {
+    const base = (new URLSearchParams(location.search).get('index') || 'https://api.paddockcli.com').replace(/\/$/, '');
+    const year = new Date().getFullYear();
+    const rows = root.querySelector('[data-board-rows]');
+    const note = (text) => rows.replaceChildren(h('tr', {}, h('td', { colspan: '7', class: 'board-note', text })));
+    const tok = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${Math.round(n / 1e6)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
+    const int = (n) => Number(n).toLocaleString('en-GB');
+    const model = (id) => {
+      const m = String(id).match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/);
+      if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
+      return /^gpt-/i.test(id) ? String(id).replace(/^gpt-(\d+(?:\.\d+)?)-?/i, 'GPT-$1 ').trim() : String(id || '–');
+    };
+    root.querySelector('[data-board-year]').textContent = String(year);
+    let data;
+    try {
+      const response = await fetch(`${base}/v1/index?year=${year}`, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(String(response.status));
+      data = await response.json();
+    } catch {
+      note('The leaderboard opens soon. Join from Paddock’s Settings, and your place will be waiting.');
+      return;
+    }
+    root.querySelector('[data-board-people]').textContent = int(data.people);
+    root.querySelector('[data-board-middle="tokens"]').textContent = data.people ? tok(data.middle.tokens) : '–';
+    root.querySelector('[data-board-middle="days"]').textContent = data.people ? int(data.middle.days) : '–';
+    root.querySelector('[data-board-middle="streak"]').textContent = data.people ? `${int(data.middle.streak)} days` : '–';
+    if (!data.leaderboard.length) {
+      note(data.people ? `${int(data.people)} ${data.people === 1 ? 'person has' : 'people have'} joined, and no one has chosen to be shown yet.` : 'No one has joined yet. Be the first, from Paddock’s Settings.');
+      return;
+    }
+    rows.replaceChildren(...data.leaderboard.map((r) => h('tr', {},
+      h('td', { text: String(r.place) }),
+      h('td', {}, h('a', { href: `https://github.com/${encodeURIComponent(r.login)}`, rel: 'noopener' },
+        h('img', { src: `https://github.com/${encodeURIComponent(r.login)}.png?size=48`, alt: '', loading: 'lazy', width: '24', height: '24' }), `@${r.login}`)),
+      h('td', { text: tok(r.tokens) }),
+      h('td', { text: int(r.days) }),
+      h('td', { text: `${int(r.streak)} days` }),
+      h('td', { text: int(r.claudeCommits) }),
+      h('td', { text: model(r.topModel) }))));
+  }
+
   // ------------------------------------------------------------- the usage chart
   const chartRoot = document.querySelector('[data-chart]');
   if (chartRoot) chart(chartRoot);
