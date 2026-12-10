@@ -9,6 +9,7 @@ import { cx } from "@/utils/cx";
 import { int, MEASURES, ORDER, type Measure, type Person } from "./data";
 import { BoardState, isYou, matching, ModelChip, PersonAvatar, Place, Profile, SampleNote, ShareBar, SkeletonRows, YouBar, YouTag } from "./parts";
 import { rememberBy, useIndex, usePageParams } from "./use-index";
+import { ShareDialog } from "./share-dialog";
 import { Figure, JoinCard, WaitingCard, YourPlace } from "./you-card";
 
 /**
@@ -26,6 +27,7 @@ export default function Leaderboard() {
   const by = chosen ?? params.by;
   const { data, state, retry, refresh, sample } = useIndex(by, params.year, params.ready);
   const [query, setQuery] = useState("");
+  const [sharing, setSharing] = useState(false);
   const aside = useRef<HTMLElement>(null);
   const [asideHeight, setAsideHeight] = useState(0);
 
@@ -183,12 +185,13 @@ export default function Leaderboard() {
           ) : late ? (
             <JoinCard you={params.you} late />
           ) : (
-            ready && data.people > 0 && (me ? <YourPlace me={me} data={data} by={by} /> : <JoinCard you={params.you} />)
+            ready && data.people > 0 && (me ? <YourPlace me={me} data={data} by={by} onShare={() => setSharing(true)} /> : <JoinCard you={params.you} />)
           )}
         </aside>
       </div>
 
       <YouBar you={params.you} data={ready && !expecting ? data : null} by={by} />
+      {me && data && <ShareDialog open={sharing} onOpenChange={setSharing} me={me} data={data} by={by} />}
     </div>
   );
 }

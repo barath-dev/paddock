@@ -11,12 +11,15 @@ interface Props {
   current?: 'leaderboard';
   /** The homepage: its sections are the header's links, and it carries the share card. */
   home?: boolean;
+  /** Another page with a link preview of its own (its title and description, Paddock's picture). */
+  og?: boolean;
 }
 const {
   title,
   description = 'Paddock shows every Claude Code and Codex session on your computer: what each one cost, what it changed, and your year in review.',
   current,
   home = false,
+  og = false,
 } = Astro.props;
 
 // Each link and the part of the homepage it stands for. Leaderboard has a page of its own,
@@ -46,10 +49,10 @@ const FOOT = [
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#ffffff" />
-    {home && (
+    {(home || og) && (
       <>
-        <meta property="og:title" content="Paddock" />
-        <meta property="og:description" content="Every Claude Code and Codex session on your machine, in one place." />
+        <meta property="og:title" content={home ? 'Paddock' : title} />
+        <meta property="og:description" content={home ? 'Every Claude Code and Codex session on your machine, in one place.' : description} />
         <meta property="og:type" content="website" />
         <meta property="og:image" content="https://paddockcli.com/og.jpg" />
         <meta property="og:image:alt" content="The Paddock page in its Player layout: projects, the sessions open now and the queue of what needs you." />
