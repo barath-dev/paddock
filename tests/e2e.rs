@@ -1467,6 +1467,19 @@ fn github_sign_in() {
 
 /// A stand-in for the global AI index (index/): takes a year and answers a place; deletes.
 fn index_server(port: u16, calls: Calls) -> String {
+    json_server(port, calls, |path, _| {
+        let place = |n: i64| json!({ "place": n, "top": n as f64 * 10.0 });
+        match path {
+            "/v1/me" => json!({ "year": 2026, "people": 10, "tokens": place(2), "days": place(3), "streak": place(4), "claudeCommits": place(5), "shown": false, "login": null }),
+            "/v1/me/delete" => json!({ "deleted": 1 }),
+            _ => json!({ "error": "Not found." }),
+        }
+    })
+}
+
+/// A small JSON server for the tests: every request is noted in `calls`, and `answer` says what
+/// to send back for its path and body.
+fn json_server(port: u16, calls: Calls, answer: impl Fn(&str, &str) -> Value + Send + 'static) -> String {
     let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
     thread::spawn(move || {
         for stream in listener.incoming() {
@@ -1494,15 +1507,13 @@ fn index_server(port: u16, calls: Calls) -> String {
             let head = String::from_utf8_lossy(&request[..end]).to_string();
             let body = String::from_utf8_lossy(&request[end..]).to_string();
             let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+            let reply = answer(&path, &body);
             calls.lock().unwrap().push((path.clone(), String::new(), body));
-            let place = |n: i64| json!({ "place": n, "top": n as f64 * 10.0 });
-            let answer = match path.as_str() {
-                "/v1/me" => json!({ "year": 2026, "people": 10, "tokens": place(2), "days": place(3), "streak": place(4), "claudeCommits": place(5), "shown": false, "login": null }),
-                "/v1/me/delete" => json!({ "deleted": 1 }),
-                _ => json!({ "error": "Not found." }),
-            }
-            .to_string();
-            let _ = stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len()).as_bytes());
+            let (status, answer) = match reply.get("status").and_then(Value::as_u64) {
+                Some(code) => (code, reply["body"].to_string()),
+                None => (200, reply.to_string()),
+            };
+            let _ = stream.write_all(format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len()).as_bytes());
         }
     });
     format!("http://127.0.0.1:{port}")
@@ -1575,4 +1586,57 @@ fn joins_the_global_index_with_totals_only() {
     let delete: Value = serde_json::from_str(&delete.2).unwrap();
     assert_eq!((delete["id"].clone(), delete["secret"].clone()), (year["id"].clone(), year["secret"].clone()));
     assert!(!saved.exists());
+}
+
+#[test]
+fn github_web_sign_in() {
+    let mut m = Machine::new("github-web", 47829);
+    m.seal();
+    let calls: Calls = Arc::default();
+    let github = github_server(47830, calls.clone());
+    // Paddock's sign-in server (index/src/auth.rs): a ticket for a key that is about to run out,
+    // once; and renewing it.
+    let auth = json_server(47831, calls.clone(), |path, body| match path {
+        "/auth/redeem" if body.contains("\"ticket\":\"t-1\"") => json!({ "access_token": "ghu_one", "expires_in": 60, "refresh_token": "ghr_one", "refresh_token_expires_in": 15897600, "token_type": "bearer" }),
+        "/auth/refresh" if body.contains("ghr_one") => json!({ "access_token": "ghu_two", "expires_in": 28800, "refresh_token": "ghr_two", "refresh_token_expires_in": 15897600, "token_type": "bearer" }),
+        _ => json!({ "status": 400, "body": { "error": "This sign-in has expired or was already used." } }),
+    });
+    let started = m.command(&["--no-open"]).env("PADDOCK_GITHUB_BASE", &github).env("PADDOCK_INDEX_BASE", &auth).stdin(Stdio::null()).output().unwrap();
+    assert!(started.status.success(), "{}", text(&started));
+    let token = m.token();
+    let json_body = "Content-Type: application/json\r\n";
+    let status = || serde_json::from_str::<Value>(&m.get("/api/github", Some(&token), None).1).unwrap();
+
+    // Where to send the browser: Paddock's sign-in server, with a state of this Paddock's own.
+    let (code, body) = m.post("/api/github/connect-web", &token, json_body, "{}");
+    assert_eq!(code, 200, "{body}");
+    let url = serde_json::from_str::<Value>(&body).unwrap()["url"].as_str().unwrap().to_string();
+    assert!(url.starts_with(&format!("{auth}/auth/github?state=")) && url.ends_with("&port=47829"), "{url}");
+    let state = url.split("state=").nth(1).unwrap().split('&').next().unwrap().to_string();
+    assert_eq!(status()["webWaiting"], true);
+
+    // The way back needs no key, so it lets in only this Paddock's own state.
+    let (code, body) = m.get("/github/signed-in?state=forged&ticket=t-1", None, None);
+    assert_eq!(code, 400, "{body}");
+    assert!(body.contains("not from a sign-in this Paddock started"), "{body}");
+    assert_eq!(status()["webWaiting"], true, "someone else's link leaves the real sign-in waiting");
+
+    // GitHub's way back, through Paddock's server: the ticket for the key, then home.
+    let (code, _) = m.get(&format!("/github/signed-in?state={state}&ticket=t-1"), None, None);
+    assert_eq!(code, 303);
+    let now = status();
+    assert_eq!((now["connected"].clone(), now["login"].clone(), now["via"].clone()), (json!(true), json!("octo-dev"), json!("web")), "{now}");
+    assert_eq!(now["webWaiting"], false);
+    assert!(!now.to_string().contains("ghu_"), "the key never comes to the page");
+    let redeemed = calls.lock().unwrap().iter().find(|c| c.0 == "/auth/redeem").cloned().expect("redeemed");
+    assert!(redeemed.2.contains(&format!("\"state\":\"{state}\"")), "{}", redeemed.2);
+    assert_eq!(m.get(&format!("/github/signed-in?state={state}&ticket=t-1"), None, None).0, 400, "once");
+
+    // A key made this way is renewed through Paddock's server, not GitHub.
+    let (code, body) = m.post("/api/github/refresh", &token, json_body, "{}");
+    assert_eq!(code, 200, "{body}");
+    let calls = calls.lock().unwrap().clone();
+    assert!(calls.iter().any(|c| c.0 == "/auth/refresh" && c.2.contains("ghr_one")), "{calls:?}");
+    assert!(!calls.iter().any(|c| c.0 == "/login/oauth/access_token" && c.2.contains("grant_type=refresh_token")), "not renewed at GitHub: {calls:?}");
+    assert!(calls.iter().any(|c| c.0 == "/graphql" && c.1 == "Bearer ghu_two"), "the renewed key is used: {calls:?}");
 }

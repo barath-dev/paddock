@@ -101,8 +101,17 @@ about your public GitHub year (contributions, against last year, your main langu
 [Wrapped](#wrapped) shows your contributions against last year, and it is there for your
 name on a leaderboard if you choose to join one.
 
-- **Connect GitHub…** shows a code. **Copy code and open GitHub** copies it and opens
-  github.com, where you paste it and approve Paddock. The page connects by itself.
+- **Sign in with GitHub** opens GitHub in a new tab. Approve Paddock there and it connects
+  by itself, then that tab comes back to Paddock.
+  - GitHub's web sign-in needs the app's client secret, which can't be kept inside a program
+    everyone downloads. So this one step goes through Paddock's server, `api.paddockcli.com`
+    (in [`index/`](index/)). The server turns GitHub's code into a key and hands it to your
+    Paddock with a one-time ticket, and doesn't keep it. Renewing that key goes through the
+    server too.
+- **Use a code instead** is GitHub's code sign-in, which talks only to GitHub. Paddock shows a
+  code; **Copy code and open GitHub** copies it and opens github.com, where you paste it and
+  approve Paddock. Use it if Paddock's server can't be reached, or if you'd rather your
+  sign-in never passes through it.
 - Paddock's GitHub App asks for **no permissions**. It sees only what anyone can see on
   your profile: your contribution calendar, your public repositories, your name. It cannot
   see private repositories or change anything.
@@ -113,7 +122,8 @@ name on a leaderboard if you choose to join one.
 - **Disconnect…** forgets both. To take Paddock's access back on GitHub too, remove it from
   [your authorized apps](https://github.com/settings/apps/authorizations).
 - Nothing is sent to GitHub until you connect, and nothing about your sessions is sent at
-  all: Paddock only reads from GitHub. It uses the system's `curl`.
+  all: Paddock only reads from GitHub. It uses the system's `curl`. Signing in on the web
+  also passes the sign-in through `api.paddockcli.com`, as above.
 
 ## The global AI index
 
@@ -386,7 +396,8 @@ have a dashed outline. Working teams come first. It updates every few seconds, a
   add or change a team member. What the lead does is kept in `teams.json`.
 - Its own records are rewritten in place with the previous version kept as `<file>.bak`.
 - It talks to GitHub only to check for updates and, if you connect GitHub, to read your
-  public profile. If you join the global AI index, it sends that year's totals to
+  public profile. **Sign in with GitHub** passes that sign-in through `api.paddockcli.com`,
+  which doesn't keep it. If you join the global AI index, it sends that year's totals to
   `api.paddockcli.com` once a day (see [The global AI index](#the-global-ai-index)). It never
   sends your sessions, prompts or folders anywhere.
 - Wrapped reads your project folders' git history with `git log` and never changes a

@@ -2,9 +2,16 @@
 //!
 //! Paddock's GitHub App asks for no permissions, so its key reads only what anyone can see
 //! on the person's profile. Signing in proves the profile is theirs (for the leaderboard)
-//! and lets Paddock use GitHub's API rather than its web pages. It is the device flow: the
-//! page shows a code, the person enters it on github.com, and the server waits for the key.
-//! No client secret is involved: the device flow needs none, to sign in or to renew.
+//! and lets Paddock use GitHub's API rather than its web pages. There are two ways in:
+//!
+//! - Sign in with GitHub, on the web: the browser goes to GitHub and comes back to Paddock.
+//!   GitHub needs the app's client secret for this, which cannot be kept inside a program
+//!   everyone downloads, so Paddock's server (api.paddockcli.com, index/src/auth.rs) does that
+//!   one step and hands back a one-time ticket that Paddock redeems for the key. Keys made
+//!   this way are renewed through that server too.
+//! - With a code (GitHub's device flow): the page shows a code, the person enters it on
+//!   github.com, and Paddock waits for the key. No client secret and no other server: the
+//!   fallback when Paddock's server cannot be reached.
 //!
 //! The key is kept in github.json in Paddock's folder, readable only by its owner, and is
 //! never sent to the page. It lasts eight hours and is renewed with its refresh token, which
@@ -21,6 +28,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::index;
 use crate::os;
 use crate::proc;
 use crate::store::{self, state_dir, state_file};
@@ -207,10 +215,14 @@ pub(crate) fn key() -> Result<Option<String>> {
     }
     let refresh = saved.get("refreshToken").and_then(Value::as_str).unwrap_or_default().to_string();
     let refresh_alive = !refresh.is_empty() && !saved.get("refreshExpiresAt").and_then(Value::as_i64).is_some_and(|at| at <= now);
-    let answer = if refresh_alive {
-        request(&web("/login/oauth/access_token"), Body::Form(&[("client_id", CLIENT_ID), ("grant_type", "refresh_token"), ("refresh_token", &refresh)]), None)?.1
-    } else {
+    let answer = if !refresh_alive {
         Value::Null
+    } else if saved.get("via").and_then(Value::as_str) == Some("web") {
+        // Made by signing in on the web: renewing needs the client secret, which only Paddock's
+        // server has.
+        fetch("Paddock's sign-in server", &format!("{}/auth/refresh", index::base()), Body::Json(&json!({ "refreshToken": refresh })), None)?.1
+    } else {
+        request(&web("/login/oauth/access_token"), Body::Form(&[("client_id", CLIENT_ID), ("grant_type", "refresh_token"), ("refresh_token", &refresh)]), None)?.1
     };
     if answer.get("access_token").is_none() {
         // Taken back on github.com, or unused for six months: the person signs in again.
@@ -275,6 +287,56 @@ pub fn connect() -> Result<Value> {
     Ok(status())
 }
 
+/// A web sign-in in progress: the state Paddock made, and until when it is good.
+static WEB: Mutex<Option<(String, i64)>> = Mutex::new(None);
+const WEB_FOR_MS: i64 = 10 * 60 * 1000;
+
+fn web_waiting() -> bool {
+    WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref().is_some_and(|(_, until)| *until > now_ms())
+}
+
+/// Sign in with GitHub on the web: where to send the browser. It comes back to this server's
+/// /github/signed-in, on `port`.
+pub fn connect_web(port: u16) -> Result<Value> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|e| Error(format!("no random source: {e}")))?;
+    let state: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    *WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((state.clone(), now_ms() + WEB_FOR_MS));
+    let mut answer = status();
+    answer["url"] = json!(format!("{}/auth/github?state={state}&port={port}", index::base()));
+    Ok(answer)
+}
+
+/// The browser's way back from GitHub, through Paddock's server: `?state=&ticket=`, or
+/// `?state=&error=`. Only a state this Paddock made, and only once.
+pub fn web_signed_in(query: &str) -> Result<()> {
+    let param = |name: &str| query.split('&').find_map(|p| p.strip_prefix(name)?.strip_prefix('=')).unwrap_or("");
+    let state = param("state");
+    let ours = WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+    match ours {
+        Some((expected, until)) if !state.is_empty() && expected == state && until > now_ms() => {}
+        Some(other) if other.0 != state => {
+            // Someone else's link: leave the real sign-in waiting.
+            *WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(other);
+            return err("This link is not from a sign-in this Paddock started. Start again in Settings › Accounts.");
+        }
+        _ => return err("This sign-in has expired or was already used. Start again in Settings › Accounts."),
+    }
+    match param("error") {
+        "" => {}
+        "denied" => return err("You cancelled on GitHub, so Paddock is not connected."),
+        _ => return err("GitHub did not complete the sign-in. Try again, or use a code instead."),
+    }
+    let body = json!({ "ticket": param("ticket"), "state": state });
+    let (code, answer) = fetch("Paddock's sign-in server", &format!("{}/auth/redeem", index::base()), Body::Json(&body), None)?;
+    if code != 200 {
+        return err(answer.get("error").and_then(Value::as_str).unwrap_or("Paddock's sign-in server did not hand over the key.").to_string());
+    }
+    // The code-based sign-in, if one was also waiting, is no longer needed.
+    *SIGN_IN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    finish(&answer, "web")
+}
+
 fn still_waiting(device: &str) -> bool {
     current().is_some_and(|s| s.device == device && s.error.is_none())
 }
@@ -302,15 +364,15 @@ fn wait_for_key(device: &str, mut interval: u64, expires_at: i64) -> Result<()> 
                 if !still_waiting(device) {
                     return Ok(());
                 }
-                return finish(&answer);
+                return finish(&answer, "code");
             }
         }
     }
 }
 
 /// Keep the key, with who it belongs to, then fetch the year's figures.
-fn finish(answer: &Value) -> Result<()> {
-    let mut saved = json!({});
+fn finish(answer: &Value, via: &str) -> Result<()> {
+    let mut saved = json!({ "via": via });
     take_key(&mut saved, answer)?;
     let token = saved["token"].as_str().unwrap_or_default().to_string();
     let viewer = graphql(&token, "{ viewer { login avatarUrl } }", json!({}))?;
@@ -327,6 +389,7 @@ fn finish(answer: &Value) -> Result<()> {
 /// without a client secret, Paddock cannot do that for the person.
 pub fn disconnect() -> Result<Value> {
     *SIGN_IN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    *WEB.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     {
         let _one = RENEWING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for file in [key_file(), stats_file()] {
@@ -467,6 +530,9 @@ pub fn status() -> Value {
         "connectedAt": saved.get("connectedAt"),
         "signedOut": saved.get("signedOut"),
         "signIn": sign_in,
+        // A web sign-in is waiting for the browser to come back.
+        "webWaiting": web_waiting(),
+        "via": saved.get("via"),
         "figures": stats.get("figures"),
         "fetchedAt": stats.get("fetchedAt"),
         "error": stats.get("error"),
