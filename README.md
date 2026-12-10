@@ -96,7 +96,9 @@ release notes. It shows once per update; **Got it** or Esc closes it.
 
 ## Connecting GitHub
 
-**Settings › Accounts › GitHub** connects your GitHub account. Settings then shows a line
+**Paddock's page needs GitHub connected.** When it isn't, Paddock asks as it opens and
+waits until you've signed in. The command line doesn't ask. **Settings › Accounts › GitHub**
+shows the connection. Settings then shows a line
 about your public GitHub year (contributions, against last year, your main language).
 [Wrapped](#wrapped) shows your contributions against last year, and it is there for your
 name on a leaderboard if you choose to join one.

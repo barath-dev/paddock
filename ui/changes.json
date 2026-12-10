@@ -5,7 +5,7 @@
     "title": "Sign in with GitHub in one click",
     "notes": [
       "Sign in with GitHub: GitHub opens in a new tab, you approve Paddock there, and it connects by itself. No code to copy.",
-      "When GitHub isn't connected, Paddock asks when it opens: sign in, use a code instead, or continue without it until next time.",
+      "Paddock's page now needs GitHub connected: when it isn't, Paddock asks as it opens, and the page waits until you've signed in, with GitHub on the web or with a code. The command line works as before.",
       "The sign-in passes through Paddock's server, api.paddockcli.com, because GitHub needs a secret for it that can't live in an app everyone downloads. The server hands the key to your Paddock once and doesn't keep it. Use a code instead talks only to GitHub, as before.",
       "Fixed: Copy code and open GitHub copied the code but didn't open GitHub in some browsers."
     ]
