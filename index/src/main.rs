@@ -144,13 +144,21 @@ fn health() -> i32 {
     }
 }
 
-/// One connection, shared; made again if it was lost.
-fn with_store<T>(app: &App, f: impl FnOnce(&mut Store) -> Result<T, Refused>) -> Result<T, Refused> {
+/// One connection, shared; made again if it was lost. A request that fails because the
+/// connection had just gone (Postgres restarted, say) is tried once more on a new one: every
+/// caller is safe to repeat (reads, a delete, and a submit that is one upserting transaction).
+fn with_store<T>(app: &App, mut f: impl FnMut(&mut Store) -> Result<T, Refused>) -> Result<T, Refused> {
     let mut guard = app.store.lock().unwrap_or_else(|p| p.into_inner());
+    let connect = || Store::connect(&app.config.database_url).map_err(|e| Refused::Failed(e.to_string()));
     if guard.as_ref().is_none_or(Store::is_closed) {
-        *guard = Some(Store::connect(&app.config.database_url).map_err(|e| Refused::Failed(e.to_string()))?);
+        *guard = Some(connect()?);
     }
-    f(guard.as_mut().expect("connected"))
+    let first = f(guard.as_mut().expect("connected"));
+    if first.is_err() && guard.as_ref().is_some_and(Store::is_closed) {
+        *guard = Some(connect()?);
+        return f(guard.as_mut().expect("connected"));
+    }
+    first
 }
 
 type Reply = (u16, Value);
@@ -319,7 +327,7 @@ fn submit(app: &App, submission: Submission) -> Reply {
         },
         _ => None,
     };
-    answer(with_store(app, |s| s.submit(&submission, github)))
+    answer(with_store(app, |s| s.submit(&submission, github.clone())))
 }
 
 /// Who a GitHub sign-in belongs to. The sign-in is used for this one question and dropped.
