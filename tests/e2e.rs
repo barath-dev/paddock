@@ -35,6 +35,17 @@ fn spawn_copied(cmd: &mut Command) -> Child {
     }
 }
 
+/// The same for running a just-copied program to its end.
+fn output_copied(cmd: &mut Command) -> Output {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        match cmd.output() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+            other => return other.unwrap(),
+        }
+    }
+}
+
 /// A process that plays a running Claude session; ended when dropped.
 ///
 /// A background thread waits on it, the way a shell does for a real session,
@@ -1036,7 +1047,7 @@ fn update_installs_a_checked_release() {
     let base = release_server(47816, files.clone());
     publish(&files, "v99.0.0", Path::new(FAKE_CLAUDE));
     let update = |exe: &Path, args: &[&str]| {
-        m.command_at(exe, args).env("PADDOCK_UPDATE_BASE", &base).env("FAKE_VERSION_LINE", "paddock 99.0.0").stdin(Stdio::null()).output().unwrap()
+        output_copied(m.command_at(exe, args).env("PADDOCK_UPDATE_BASE", &base).env("FAKE_VERSION_LINE", "paddock 99.0.0").stdin(Stdio::null()))
     };
     let original = fs::read(EXE).unwrap();
 
@@ -1088,7 +1099,7 @@ fn server_restarts_on_an_update() {
     let base = release_server(47818, files.clone());
     publish(&files, "v99.0.0", Path::new(EXE));
 
-    let started = m.command_at(&installed, &["--no-open"]).env("PADDOCK_UPDATE_BASE", &base).stdin(Stdio::null()).output().unwrap();
+    let started = output_copied(m.command_at(&installed, &["--no-open"]).env("PADDOCK_UPDATE_BASE", &base).stdin(Stdio::null()));
     assert!(started.status.success(), "{}", text(&started));
     let token = m.token();
     let before = server_pid(m.port, &token).expect("the server answers");
@@ -1277,7 +1288,7 @@ fn an_install_from_before_the_rename_moves_over() {
     }
 
     // The first run of the new program, auto-updated in the old place, with no PADDOCK_HOME.
-    let run = |args: &[&str]| m.command_at(&old_exe, args).env_remove("PADDOCK_HOME").stdin(Stdio::null()).output().unwrap();
+    let run = |args: &[&str]| output_copied(m.command_at(&old_exe, args).env_remove("PADDOCK_HOME").stdin(Stdio::null()));
     let listed = run(&["account", "list"]);
     assert!(listed.status.success() && text(&listed).contains("default"), "{}", text(&listed));
 
@@ -1304,7 +1315,7 @@ fn an_install_from_before_the_rename_moves_over() {
     // A 2.7 updater checks the download it saved as cc-sessions-<system> by its version line.
     let saved = old_exe.with_file_name(if cfg!(windows) { "cc-sessions-windows-x86_64.exe" } else { "cc-sessions-macos-arm64" });
     fs::copy(EXE, &saved).unwrap();
-    let version = Command::new(&saved).arg("--version").output().unwrap();
+    let version = output_copied(Command::new(&saved).arg("--version"));
     assert!(String::from_utf8_lossy(&version.stdout).starts_with("cc-sessions 2."), "{}", text(&version));
     let version = m.run(&["--version"]);
     assert!(String::from_utf8_lossy(&version.stdout).starts_with("paddock 2."), "{}", text(&version));
