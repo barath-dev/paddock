@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { RiVipCrownFill } from "@remixicon/react";
+import { Button } from "@/components/base/buttons/button";
 import { SearchField } from "@/components/base/search-field/search-field";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/base/tabs/tabs";
 import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from "@/components/base/table/table";
@@ -28,6 +29,18 @@ export default function Leaderboard() {
   const { data, state, retry, refresh, sample } = useIndex(by, params.year, params.ready);
   const [query, setQuery] = useState("");
   const [sharing, setSharing] = useState(false);
+  // Who you are: from Paddock's link (?you=), or picked here with "This is me" (null: not picked).
+  const [picked, setPicked] = useState<string | null>(null);
+  const you = picked ?? params.you;
+  const choose = (login: string | null) => {
+    setPicked(login ? login.toLowerCase() : "");
+    const q = new URLSearchParams(location.search);
+    if (login) q.set("you", login);
+    else q.delete("you");
+    q.delete("new");
+    const query = q.toString();
+    history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+  };
   const aside = useRef<HTMLElement>(null);
   const [asideHeight, setAsideHeight] = useState(0);
 
@@ -43,8 +56,8 @@ export default function Leaderboard() {
   const ready = state === "ready" && data;
   const people = data ? matching(data.leaderboard, query) : [];
   const first = data?.leaderboard[0]?.[by] ?? 0;
-  const me = data?.leaderboard.find((p) => isYou(p, params.you));
-  const photo = (p: Person) => !sample || isYou(p, params.you);
+  const me = data?.leaderboard.find((p) => isYou(p, you));
+  const photo = (p: Person) => !sample || isYou(p, you);
 
   // Just joined from Paddock: your totals are still on their way, so read again every few
   // seconds until your row is in (or a minute has passed). An empty board counts too: you
@@ -139,9 +152,9 @@ export default function Leaderboard() {
                   </TableHeader>
                   <TableBody>
                     {people.map((p) => {
-                      const you = isYou(p, params.you);
+                      const mine = isYou(p, you);
                       return (
-                        <TableRow key={p.login} id={p.login} data-login={p.login} className={cx(you && "bg-you-row")}>
+                        <TableRow key={p.login} id={p.login} data-login={p.login} className={cx("group", mine && "bg-you-row")}>
                           <TableCell className="ps-4! sm:ps-5!">
                             <Place place={p.place} />
                           </TableCell>
@@ -149,7 +162,17 @@ export default function Leaderboard() {
                             <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                               <PersonAvatar login={p.login} photo={photo(p)} />
                               <Profile login={p.login} />
-                              {you && <YouTag />}
+                              {mine && <YouTag />}
+                              {!you && (
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() => choose(p.login)}
+                                  className="ms-auto hidden opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 lg:inline-flex"
+                                >
+                                  This is me
+                                </Button>
+                              )}
                             </span>
                           </TableCell>
                           <TableCell className="pe-4! text-end tabular-nums sm:pe-5!">
@@ -179,18 +202,22 @@ export default function Leaderboard() {
           className="order-first flex flex-col gap-4 lg:sticky lg:top-(--pin) lg:order-none"
           style={{ "--pin": `min(5.5rem, calc(100dvh - ${asideHeight}px - 1.5rem))` } as CSSProperties}
         >
-          <Podium people={ready ? data.leaderboard.slice(0, 3) : []} by={by} you={params.you} photo={photo} loading={state === "loading"} />
+          <Podium people={ready ? data.leaderboard.slice(0, 3) : []} by={by} you={you} photo={photo} loading={state === "loading"} />
           {waiting ? (
             <WaitingCard you={params.you} />
           ) : late ? (
             <JoinCard you={params.you} late />
           ) : (
-            ready && data.people > 0 && (me ? <YourPlace me={me} data={data} by={by} onShare={() => setSharing(true)} /> : <JoinCard you={params.you} />)
+            ready && data.people > 0 && (me ? (
+              <YourPlace me={me} data={data} by={by} onShare={() => setSharing(true)} onNotYou={picked ? () => choose(null) : undefined} />
+            ) : (
+              <JoinCard you={you} people={data.leaderboard} onChoose={choose} />
+            ))
           )}
         </aside>
       </div>
 
-      <YouBar you={params.you} data={ready && !expecting ? data : null} by={by} />
+      <YouBar you={you} data={ready && !expecting ? data : null} by={by} />
       {me && data && <ShareDialog open={sharing} onOpenChange={setSharing} me={me} data={data} by={by} />}
     </div>
   );
