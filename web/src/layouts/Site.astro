@@ -1,0 +1,116 @@
+---
+// Every page's frame: the header with its four links and the theme button, and the footer.
+import '@fontsource-variable/inter';
+import '@/styles/site.css';
+import ThemeButton from '@/components/paddock/theme-button';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Which header link is this page (the homepage marks the section you're in as you scroll). */
+  current?: 'leaderboard';
+  /** The homepage: its sections are the header's links, and it carries the share card. */
+  home?: boolean;
+}
+const {
+  title,
+  description = 'Paddock shows every Claude Code and Codex session on your computer: what each one cost, what it changed, and your year in review.',
+  current,
+  home = false,
+} = Astro.props;
+
+// Each link and the part of the homepage it stands for. Leaderboard has a page of its own,
+// and on the homepage stands for the band that leads to it.
+const LINKS = [
+  { id: 'looks', label: 'Features', href: '/#looks' },
+  { id: 'wrapped', label: 'Wrapped', href: '/#wrapped' },
+  { id: 'leaderboard', label: 'Leaderboard', href: '/leaderboard/' },
+  { id: 'install', label: 'Install', href: '/#install' },
+] as const;
+const FOOT = [
+  { label: 'Source on GitHub', href: 'https://github.com/barath-dev/paddock' },
+  { label: 'Release notes', href: 'https://github.com/barath-dev/paddock/releases' },
+  { label: 'The leaderboard’s server', href: 'https://github.com/barath-dev/paddock/tree/main/index' },
+  { label: 'Report a problem', href: 'https://github.com/barath-dev/paddock/issues/new/choose' },
+  { label: 'Support Paddock', href: '/#support' },
+  { label: 'MIT licence', href: 'https://github.com/barath-dev/paddock/blob/main/LICENSE' },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#ffffff" />
+    {home && (
+      <>
+        <meta property="og:title" content="Paddock" />
+        <meta property="og:description" content="Every Claude Code and Codex session on your machine, in one place." />
+        <meta property="og:type" content="website" />
+        <meta property="og:image" content="https://paddockcli.com/og.jpg" />
+        <meta property="og:image:alt" content="The Paddock page in its Player layout: projects, the sessions open now and the queue of what needs you." />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
+    <!-- The theme before the first paint: light unless this browser chose Dark, or System and
+         the computer is dark. -->
+    <script is:inline>
+      (() => {
+        let choice = null;
+        try { choice = localStorage.getItem('paddock-site-theme'); } catch {}
+        const dark = choice === 'dark' || (choice === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#121212' : '#ffffff';
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-dvh flex-col font-sans">
+    <a href="#main" class="sr-only z-50 rounded-lg bg-background-primary-default px-3 py-2 text-body-medium text-text-primary shadow-dropdown focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to the page</a>
+
+    <!-- On a phone the links take a second row, so all four fit and none is cut off; it steps
+         out of the way while you read down the page and comes back as you scroll up. -->
+    <header data-top class="sticky top-0 z-30 border-b border-separator-border bg-background-full/85 backdrop-blur-md transition-transform duration-200 ease-out motion-reduce:transition-none max-sm:[html.is-header-away_&:not(:focus-within)]:-translate-y-full">
+      <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center px-4 sm:h-16 sm:flex-nowrap sm:gap-6 sm:px-6">
+        <a href="/" class="order-1 flex h-14 shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring sm:h-auto" aria-label="Paddock home">
+          <svg viewBox="0 0 32 32" class="size-7" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#16202b" /><rect x="7" y="8" width="4" height="16" rx="2" fill="#16a394" /><rect x="14" y="8" width="4" height="16" rx="2" fill="#8a63e6" /><rect x="21" y="8" width="4" height="16" rx="2" fill="#e0812b" /></svg>
+          <span class="font-display text-[19px] font-semibold tracking-tight text-text-primary">Paddock</span>
+        </a>
+        <nav class="order-3 -mx-2 flex w-[calc(100%+1rem)] items-center justify-between pb-2 sm:order-2 sm:mx-0 sm:ms-auto sm:w-auto sm:justify-end sm:gap-1 sm:pb-0" aria-label="Paddock">
+          {LINKS.map((link) => (
+            <a
+              href={link.href}
+              data-section={home ? link.id : undefined}
+              data-current={current === link.id ? '' : undefined}
+              aria-current={current === link.id ? 'page' : undefined}
+              class="rounded-lg px-2.5 py-2 text-body-medium whitespace-nowrap text-text-secondary outline-none transition-colors duration-150 hover:bg-background-secondary-default hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring data-current:bg-background-secondary-default data-current:text-text-primary max-[359px]:px-1.5 sm:px-3 sm:py-1.5"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+        <div class="order-2 ms-auto flex sm:order-3 sm:ms-0">
+          <ThemeButton client:load />
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="border-t border-separator-border">
+      <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 sm:px-6">
+        <span class="font-display text-[16px] font-semibold text-text-primary">Paddock</span>
+        {FOOT.map((link) => (
+          <a href={link.href} class="py-1 text-body-regular text-text-secondary transition-colors duration-150 hover:text-text-primary">{link.label}</a>
+        ))}
+      </div>
+    </footer>
+
+    <script is:inline src="/header.js" defer></script>
+  </body>
+</html>

@@ -64,7 +64,7 @@ sessions. Rust changes need a `cargo run` again; page changes only need a reload
 | `ui/sky.js` | The 3D usage model, drawn on a canvas |
 | `ui/settings.js` | The Settings window, shared by every layout |
 | `index/` | The global AI index server (its own crate), its tests against PostgreSQL, and its deploy beside TMS |
-| `site/` | The homepage, published to GitHub Pages by `.github/workflows/pages.yml` when it changes on main |
+| `web/` | paddockcli.com: the homepage and the leaderboard page, built with Astro from BoardUI's components (in `web/src/components/base`, MIT) and published to GitHub Pages by `.github/workflows/pages.yml` when it changes on main. `npm run dev` in `web/` (Node 24) runs it on this computer |
 | `docs/record-demo/` | The demo films and the homepage's pictures, made from a made-up home folder |
 | `tests/e2e.rs` | End-to-end tests; `tests/support/fake_claude.rs` stands in for `claude`, and small servers in it for GitHub |
 

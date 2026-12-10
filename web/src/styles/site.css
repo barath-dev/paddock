@@ -1,0 +1,101 @@
+/* paddockcli.com on BoardUI. globals.css, theme.css and typography.css are BoardUI's own
+ * (MIT, src/components/BOARDUI-LICENSE); this file holds only what Paddock changes. */
+@import "./globals.css";
+
+/* Phones and tablets: no mouse to hover with, a finger to point. Paddock installs on a
+ * computer, so the install lines give way to a note on these (touch:hidden, touch:flex). */
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+
+/* Archivo, the wordmark's face (OFL, public/fonts/OFL.txt). Inter, BoardUI's text face, comes
+ * from @fontsource-variable/inter in the layout. */
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+/* Paddock's teal in place of BoardUI's blue, for buttons, tabs, focus rings and selection. */
+@theme {
+  --color-accent-50: var(--color-teal-50);
+  --color-accent-100: var(--color-teal-100);
+  --color-accent-200: var(--color-teal-200);
+  --color-accent-300: var(--color-teal-300);
+  --color-accent-400: var(--color-teal-400);
+  --color-accent-500: var(--color-teal-500);
+  --color-accent-600: var(--color-teal-600);
+  --color-accent-700: var(--color-teal-700);
+  --color-accent-800: var(--color-teal-800);
+  --color-accent-900: var(--color-teal-900);
+  --color-accent-950: var(--color-teal-950);
+  --font-display: "Archivo", var(--font-sans);
+}
+
+:root {
+  --font-inter: "Inter Variable";
+  --font-mono-source: ui-monospace;
+  /* The three made-up accounts in the demo and the chart, in the app icon's colours. */
+  --color-account-work: #16a394;
+  --color-account-personal: #8a63e6;
+  --color-account-client: #e0812b;
+  /* The tint behind your own row and a share bar's fill. */
+  --color-you-row: color-mix(in oklab, var(--color-accent-500) 9%, transparent);
+  --color-share-bar: color-mix(in oklab, var(--color-accent-500) 14%, transparent);
+  /* The podium's steps: gold, silver and bronze, each clear of the card in both themes. */
+  --color-step-gold: var(--color-yellow-200);
+  --color-step-gold-text: var(--color-yellow-800);
+  --color-step-silver: var(--color-neutral-200);
+  --color-step-silver-text: var(--color-neutral-600);
+  --color-step-bronze: var(--color-orange-200);
+  --color-step-bronze-text: var(--color-orange-800);
+}
+.dark {
+  --color-you-row: color-mix(in oklab, var(--color-accent-400) 12%, transparent);
+  --color-share-bar: color-mix(in oklab, var(--color-accent-400) 16%, transparent);
+  --color-step-gold: color-mix(in oklab, var(--color-yellow-400) 24%, var(--color-neutral-800));
+  --color-step-gold-text: var(--color-yellow-300);
+  --color-step-silver: var(--color-neutral-700);
+  --color-step-silver-text: var(--color-neutral-200);
+  --color-step-bronze: color-mix(in oklab, var(--color-orange-400) 24%, var(--color-neutral-800));
+  --color-step-bronze-text: var(--color-orange-300);
+}
+@theme inline {
+  --color-account-work: var(--color-account-work);
+  --color-account-personal: var(--color-account-personal);
+  --color-account-client: var(--color-account-client);
+  --color-you-row: var(--color-you-row);
+  --color-share-bar: var(--color-share-bar);
+  --color-step-gold: var(--color-step-gold);
+  --color-step-gold-text: var(--color-step-gold-text);
+  --color-step-silver: var(--color-step-silver);
+  --color-step-silver-text: var(--color-step-silver-text);
+  --color-step-bronze: var(--color-step-bronze);
+  --color-step-bronze-text: var(--color-step-bronze-text);
+}
+
+html {
+  scroll-padding-top: 116px;
+}
+@media (width >= 40rem) {
+  html {
+    scroll-padding-top: 80px;
+  }
+}
+/* On a phone the header steps out of the way while you read down the page (Site.astro). */
+@media (width < 40rem) {
+  html.is-header-away {
+    scroll-padding-top: 12px;
+  }
+}
+
+/* The demo's Working chip: three bars that rise and fall. */
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
