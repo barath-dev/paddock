@@ -258,9 +258,9 @@ The templates and primary colour from Settings apply here as on the other layout
 ### Wrapped
 
 Your year with Claude Code and Codex as a story of slides that play by themselves, with
-sound. Open it from **Wrapped** in the Player layout's menu or the Finder layout's sidebar
-(`/wrapped`); in December and January it is on the Player's Home too. In January it shows
-the year just gone.
+sound. Open it from **Wrapped** in any layout (`/wrapped`): in the Player's menu, the
+Finder's sidebar, and beside Settings in the Classic and Simple layouts. In December and
+January it is on the Player's Home too. In January it shows the year just gone.
 
 - **The slides**: the year's tokens and your biggest month; the days you used it and your
   longest streak; your top projects with their covers; the commits Claude co-wrote; your

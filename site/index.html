@@ -28,6 +28,7 @@
     <nav class="sections" aria-label="Sections of this page">
       <a href="#looks">Layouts</a>
       <a href="#does">Try it</a>
+      <a href="#wrapped">Wrapped</a>
       <a href="#usage">Usage</a>
       <a href="#never">Promises</a>
       <a href="#install">Install</a>
@@ -168,6 +169,70 @@
           <dd><code>paddock list</code>, <code>history</code>, <code>close</code> and the account commands do the same from a shell, and every account gets a shortcut like <code>claude-work</code>.</dd>
         </div>
       </dl>
+    </div>
+  </section>
+
+  <section class="band band-wrapped" id="wrapped" aria-labelledby="wrapped-title">
+    <div class="wrap wrapped">
+      <div class="wrapped-text">
+        <h2 id="wrapped-title">Your year, wrapped</h2>
+        <p>Paddock turns your year with Claude Code and Codex into a story that plays by itself, with sound: the tokens and your biggest month, the days you showed up and your longest streak, your top projects, the commits Claude co-wrote, your model of the year, when you work, the words you typed most, and who that makes you.</p>
+        <ul class="wrapped-points">
+          <li>Made on your computer from your own sessions and git history. Nothing is uploaded.</li>
+          <li>Three cards to post, at story size: your numbers, your top projects and your persona.</li>
+          <li>Open <b>Wrapped</b> in any layout. In December it waits for you on the Player’s Home.</li>
+        </ul>
+      </div>
+
+      <div class="story" data-story tabindex="0" role="group" aria-roledescription="story" aria-label="A made-up Wrapped. The left and right arrow keys move between its slides.">
+        <div class="story-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="story-top" aria-hidden="true"><span>Paddock</span><span>2026 Wrapped</span></div>
+
+        <section class="slide s-intro is-on" aria-label="Slide 1 of 5">
+          <p class="in" style="--d:1">Your year with Claude Code</p>
+          <p class="big in" style="--d:2">2026</p>
+          <p class="green in" style="--d:3">Wrapped</p>
+          <p class="chips in" style="--d:4"><span><b>412</b> conversations</span><span><b>18</b> projects</span><span><b>4.21B</b> tokens</span></p>
+        </section>
+
+        <section class="slide s-tokens" aria-label="Slide 2 of 5" hidden>
+          <p class="in" style="--d:1">You and your AIs went through</p>
+          <p class="big in" style="--d:2">4.21B</p>
+          <p class="mid in" style="--d:2">tokens</p>
+          <p class="small in" style="--d:3">That’s about 5,380 copies of War and Peace, read and written.</p>
+          <div class="months in" style="--d:4" aria-label="Biggest month: October">
+            <i style="--h:.22"></i><i style="--h:.3"></i><i style="--h:.28"></i><i style="--h:.41"></i><i style="--h:.47"></i><i style="--h:.38"></i><i style="--h:.55"></i><i style="--h:.63"></i><i style="--h:.71"></i><i style="--h:1"></i><i style="--h:.84"></i><i style="--h:.6"></i>
+          </div>
+          <p class="small in" style="--d:5">Your biggest month: October.</p>
+        </section>
+
+        <section class="slide s-days" aria-label="Slide 3 of 5" hidden>
+          <p class="in" style="--d:1">You showed up on</p>
+          <p class="big in" style="--d:2">214 days</p>
+          <div class="dots in" style="--d:3" data-dots aria-hidden="true"></div>
+          <div class="card in" style="--d:4"><small>Longest streak</small><b>31 days in a row</b><span>2 September to 2 October</span></div>
+        </section>
+
+        <section class="slide s-commits" aria-label="Slide 4 of 5" hidden>
+          <p class="in" style="--d:1">Claude co-wrote</p>
+          <p class="big in" style="--d:2">1,284</p>
+          <p class="mid in" style="--d:2">of your commits</p>
+          <p class="small in" style="--d:3">That’s 74% of the ones you made in your project folders, adding 402K lines.</p>
+          <div class="pair in" style="--d:4"><div><small>Model of the year</small><b>Opus 5.5</b></div><div><small>You’re</small><b>a night owl</b></div></div>
+        </section>
+
+        <section class="slide s-persona" aria-label="Slide 5 of 5" hidden>
+          <p class="in" style="--d:1">My 2026 in AI</p>
+          <p class="mid in" style="--d:2">I’m</p>
+          <p class="big in" style="--d:2">The Night Shipper</p>
+          <p class="small in" style="--d:3">Short sessions, quick turns, things that shipped.</p>
+          <div class="grid in" style="--d:4"><div><b>4.21B</b><small>tokens</small></div><div><b>214</b><small>days used</small></div><div><b>31</b><small>day streak</small></div><div><b>23:00</b><small>busiest hour</small></div></div>
+        </section>
+
+        <button type="button" class="story-zone story-prev" data-step="-1" aria-label="Previous slide"></button>
+        <button type="button" class="story-zone story-next" data-step="1" aria-label="Next slide"></button>
+        <p class="story-note">Made-up numbers</p>
+      </div>
     </div>
   </section>
 

@@ -117,6 +117,7 @@ button, input { font: inherit; color: inherit; }
 .search::placeholder { color: var(--faint); }
 .icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
+a.icon-btn { text-decoration: none; }
 .icon-btn .cc-icon { width: 18px; height: 18px; }
 
 .page { max-width: 1240px; margin: 0 auto; padding: 18px 24px 64px; display: flex; flex-direction: column; gap: 14px; }

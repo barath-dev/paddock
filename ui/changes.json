@@ -1,5 +1,19 @@
 [
   {
+    "version": "2.10.0",
+    "date": "2026-12-10",
+    "title": "Your year, wrapped",
+    "notes": [
+      "Wrapped: your year with Claude Code and Codex as a story that plays by itself, with sound: the tokens and your biggest month, the days you showed up and your longest streak, your top projects, the commits Claude co-wrote, your model of the year, when you work, the words you typed most, and a persona.",
+      "Open it from Wrapped in any layout: the Player's menu, the Finder's sidebar, or beside Settings in Classic and Simple. In December and January it is on the Player's Home too, and in January it shows the year just gone.",
+      "Share three cards made for stories: your numbers, your top projects and your persona. Save or copy them as pictures; nothing is uploaded.",
+      "Commits come from git log in the folders your sessions ran in, only read. With GitHub connected, Wrapped adds your contributions against last year.",
+      "Claude Code deletes a conversation a month after it was last used. Paddock now keeps each one's totals in wrapped.json (never the prompts), so next year's Wrapped covers the whole year.",
+      "The first start after this update reads every conversation once more, to count the words you typed, so it can take a little longer once.",
+      "Paddock's homepage is now paddockcli.com, and Support Paddock in Settings opens it."
+    ]
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-09",
     "title": "The Player and Simple layouts, teams of sub-agents, and GitHub",
