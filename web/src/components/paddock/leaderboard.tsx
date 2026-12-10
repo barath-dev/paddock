@@ -110,7 +110,8 @@ export default function Leaderboard() {
               <SearchField aria-label="Find a name" placeholder="Find a name" size="small" value={query} onChange={setQuery} className="pb-3 sm:w-72" />
             </div>
 
-            <TabPanel id={by} className="border-t border-separator-border">
+            {/* React Aria won't let an item's id change in place, so each measure gets a panel of its own. */}
+            <TabPanel key={by} id={by} className="border-t border-separator-border">
               {waiting && !ready ? (
                 <SkeletonRows />
               ) : !ready ? (
@@ -126,7 +127,7 @@ export default function Leaderboard() {
                     <TableColumn id="person" isRowHeader>
                       Person
                     </TableColumn>
-                    <TableColumn id={by} className="w-28 pe-4! text-end! text-text-primary! sm:w-40 sm:pe-5!">
+                    <TableColumn id="measure" className="w-28 pe-4! text-end! text-text-primary! sm:w-40 sm:pe-5!">
                       <span className="sm:hidden">{MEASURES[by].short}</span>
                       <span className="hidden sm:inline">{MEASURES[by].label}</span>
                     </TableColumn>
