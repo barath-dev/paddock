@@ -1,0 +1,27 @@
+---
+// GitHub Pages serves this for any address the site doesn't have. A personal link for someone who
+// joined after the site was last built (/u/<login>/ comes with each rebuild) goes on to their row.
+import Site from '@/layouts/Site.astro';
+
+const link =
+  'inline-flex items-center rounded-full border border-border-button-default bg-background-primary-default px-4 py-2 text-body-medium text-text-primary shadow-xs transition-colors duration-150 outline-none hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring';
+---
+
+<Site title="Page not found | Paddock" description="There's no page at this address.">
+  <script is:inline>
+    (function () {
+      var you = location.pathname.match(/^\/u\/([A-Za-z0-9-]{1,39})\/?$/);
+      if (you) location.replace('/leaderboard/?you=' + you[1]);
+    })();
+  </script>
+  <section class="mx-auto flex max-w-2xl flex-col items-start gap-5 px-4 py-24 sm:px-6">
+    <h1 class="font-display text-[40px] leading-[1.02] font-[780] tracking-[-0.03em] text-text-primary [font-stretch:108%] sm:text-[56px]">
+      Nothing at this address
+    </h1>
+    <p class="text-body-regular text-text-secondary">The link may be mistyped, or the page has moved.</p>
+    <div class="flex flex-wrap gap-2">
+      <a href="/" class={link}>Go to the homepage</a>
+      <a href="/leaderboard/" class={link}>See the leaderboard</a>
+    </div>
+  </section>
+</Site>

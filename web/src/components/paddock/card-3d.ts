@@ -27,7 +27,7 @@ import {
   type Material,
   type Texture,
 } from "three";
-import { faceCanvas, mark, SIZES, storyHeading, type CardData, type Layout } from "./share-card";
+import { faceCanvas, linkHeading, mark, SIZES, storyHeading, type CardData, type Layout, type Picture } from "./share-card";
 
 /**
  * Your leaderboard card as a physical card in 3D: thick, with rounded corners and soft edges,
@@ -51,10 +51,12 @@ export type Angle = { x: number; y: number; z: number };
 const REST_DEGREES: Angle = { x: 4, y: -6, z: 1 };
 /** How far it turns toward the pointer. */
 const REACH = deg(14);
-/** The camera's distance and height for each picture size. */
-const FRAMING: Record<Layout, { distance: number; lift: number }> = {
+/** The camera's distance and height for each picture size; `at`, where across the picture the
+ * card sits, when not in the middle (the link preview keeps the left for its heading). */
+const FRAMING: Record<Picture, { distance: number; lift: number; at?: number }> = {
   square: { distance: 18, lift: 0 },
   story: { distance: 21.4, lift: 1.05 },
+  link: { distance: 18, lift: 0, at: 0.74 },
 };
 
 function rounded(w: number, h: number, r: number) {
@@ -125,7 +127,8 @@ export type CardScene = {
   /** The preview's size and the picture it frames. */
   resize(width: number, height: number, layout: Layout): void;
   /** The picture to share, at the resting angle. */
-  exportPng(layout: Layout): Promise<Blob>;
+  /** The card at rest as a picture: PNG, or JPEG (smaller, for link previews) with `quality`. */
+  exportPicture(layout: Picture, type?: "image/png" | "image/jpeg", quality?: number): Promise<Blob>;
   dispose(): void;
 };
 
@@ -193,11 +196,20 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
   scene.add(fill);
 
   const camera = new PerspectiveCamera(28, 1, 0.1, 100);
-  const frame = (layout: Layout, aspect: number) => {
+  const frame = (layout: Picture, aspect: number) => {
     const f = FRAMING[layout];
-    camera.aspect = aspect;
     camera.position.set(0, f.lift, f.distance);
     camera.lookAt(0, f.lift, 0);
+    if (f.at) {
+      // The picture is the left part of a wider one with the card in its middle: the card moves
+      // over without the camera turning, so it looks just as it does centred.
+      const wide = 2 * f.at;
+      camera.aspect = aspect * wide;
+      camera.setViewOffset(aspect * wide, 1, 0, 0, aspect, 1);
+    } else {
+      camera.aspect = aspect;
+      camera.clearViewOffset();
+    }
     camera.updateProjectionMatrix();
   };
 
@@ -248,7 +260,7 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
       frame(layout, width / height);
       draw();
     },
-    async exportPng(layout) {
+    async exportPicture(layout, type = "image/png", quality) {
       const { w, h } = SIZES[layout];
       // Rendered at twice the size and shrunk with care: sharper text and edges than the GPU's own
       // smoothing gives (so that's off here, and the memory with it).
@@ -267,7 +279,7 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
         frame(layout, w / h);
         pose(0, 0);
         out.render(scene, camera);
-        // The 3D picture, with the story's heading set above the card.
+        // The 3D picture, with the story's heading set above the card, or the link's beside it.
         const picture = document.createElement("canvas");
         picture.width = w;
         picture.height = h;
@@ -276,8 +288,9 @@ export async function createCardScene(canvas: HTMLCanvasElement, card: CardData,
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(out.domElement, 0, 0, w, h);
         if (layout === "story") storyHeading(ctx, w);
+        if (layout === "link") linkHeading(ctx);
         return await new Promise<Blob>((resolve, reject) =>
-          picture.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The card couldn’t be drawn."))), "image/png"),
+          picture.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The card couldn’t be drawn."))), type, quality),
         );
       } finally {
         for (const t of [face, back]) {

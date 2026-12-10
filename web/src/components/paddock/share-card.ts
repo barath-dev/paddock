@@ -12,6 +12,9 @@ import { peopleCount, topShare } from "./use-index";
  */
 
 export type Layout = "square" | "story";
+/** What can be exported: the two sizes to share, and "link", the preview a personal link shows
+ * (paddockcli.com/u/<login>/), 1200×630 as LinkedIn, WhatsApp and the rest expect. */
+export type Picture = Layout | "link";
 
 export type CardData = {
   login: string;
@@ -24,7 +27,7 @@ export type CardData = {
   values: Record<Measure, number>;
 };
 
-export const SIZES: Record<Layout, { w: number; h: number }> = { square: { w: 1080, h: 1080 }, story: { w: 1080, h: 1920 } };
+export const SIZES: Record<Picture, { w: number; h: number }> = { square: { w: 1080, h: 1080 }, story: { w: 1080, h: 1920 }, link: { w: 1200, h: 630 } };
 
 const INK = "#0a0a0a";
 const MUTED = "#525252";
@@ -306,6 +309,21 @@ export async function faceCanvas(card: CardData, scale = 2): Promise<HTMLCanvasE
 export function storyHeading(ctx: CanvasRenderingContext2D, w: number) {
   write(ctx, "My place on the", 80, 250, { size: 76, weight: 800, family: DISPLAY, track: -2, max: w - 160 });
   write(ctx, "global AI leaderboard", 80, 336, { size: 76, weight: 800, family: DISPLAY, track: -2, max: w - 160 });
+}
+
+/** The link preview's words, left of the card: the story's heading, both lines the same size. */
+export function linkHeading(ctx: CanvasRenderingContext2D) {
+  const lines = ["My place on the", "global AI leaderboard"];
+  const room = 560;
+  let size = 54;
+  (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "-1.5px";
+  for (; size > 36; size -= 2) {
+    ctx.font = `800 ${size}px ${DISPLAY}`;
+    if (Math.max(...lines.map((l) => ctx.measureText(l).width)) <= room) break;
+  }
+  const top = 315 - size * 0.62;
+  lines.forEach((l, i) => write(ctx, l, 72, top + i * size * 1.16, { size, weight: 800, family: DISPLAY, track: -1.5 }));
+  write(ctx, "Claude Code and Codex, ranked", 72, top + size * 1.16 + 56, { size: 26, weight: 500, color: MUTED, max: room });
 }
 
 /** The flat card as a PNG, where there's no WebGL for the 3D one. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { RiCloseLine, RiDownloadLine, RiFileCopyLine, RiShareLine } from "@remixicon/react";
+import { RiCloseLine, RiDownloadLine, RiFileCopyLine, RiLinkM, RiShareLine } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
 import { IconButton } from "@/components/base/buttons/icon-button";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
@@ -17,6 +17,8 @@ import { loadAvatar, renderCard, type CardData, type Layout } from "./share-card
  * to save, copy, or send with the phone's share sheet (only where it takes files). The preview
  * is the live scene: it turns toward the pointer, or with a drag on a touch screen, and eases
  * back; the picture you share shows it at rest. Without WebGL it's the flat card instead.
+ * "Copy link" gives your personal link, paddockcli.com/u/<login>/, whose preview is this card
+ * (src/pages/u/[login].astro; rebuilt every few hours).
  */
 const LAYOUTS: { id: Layout; name: string }[] = [
   { id: "square", name: "Square" },
@@ -73,7 +75,7 @@ export function ShareDialog({
   const picture = async (l: Layout): Promise<Blob> => {
     const made = blobs.current[l];
     if (made) return made;
-    const blob = scene.current ? await scene.current.exportPng(l) : await renderCard(l, await cardData());
+    const blob = scene.current ? await scene.current.exportPicture(l) : await renderCard(l, await cardData());
     blobs.current[l] = blob;
     if (!scene.current) setFlatUrl((u) => ({ ...u, [l]: URL.createObjectURL(blob) }));
     setReady((r) => ({ ...r, [l]: true }));
@@ -148,10 +150,14 @@ export function ShareDialog({
   };
 
   const name = `paddock-${data.year}-leaderboard-${me.login}-${layout}.png`;
+  const link = `https://paddockcli.com/u/${me.login.toLowerCase()}/`;
 
-  async function act(kind: "save" | "copy" | "share") {
+  async function act(kind: "save" | "copy" | "link" | "share") {
     try {
-      if (kind === "save") {
+      if (kind === "link") {
+        await navigator.clipboard.writeText(link);
+        setNote("Link copied. Its preview shows your card, updated every few hours.");
+      } else if (kind === "save") {
         const b = await picture(layout);
         const a = document.createElement("a");
         a.href = URL.createObjectURL(b);
@@ -165,11 +171,17 @@ export function ShareDialog({
         setNote("Copied. Paste it into a post or a chat.");
       } else {
         const b = await picture(layout);
-        await navigator.share({ files: [new File([b], name, { type: "image/png" })], title: `My place on the ${data.year} AI leaderboard` });
+        await navigator.share({ files: [new File([b], name, { type: "image/png" })], title: `My place on the ${data.year} AI leaderboard`, url: link });
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setNote(kind === "copy" ? "This browser won’t copy an image here; use Save image." : `Couldn’t share it: ${err instanceof Error ? err.message : err}`);
+      setNote(
+        kind === "copy"
+          ? "This browser won’t copy an image here; use Save image."
+          : kind === "link"
+            ? `This browser won’t copy here. Your link: ${link}`
+            : `Couldn’t share it: ${err instanceof Error ? err.message : err}`,
+      );
     }
   }
 
@@ -253,6 +265,9 @@ export function ShareDialog({
                 </Button>
                 <Button variant="secondary" size="small" leadingIcon={RiFileCopyLine} onClick={() => act("copy")} disabled={!can}>
                   Copy image
+                </Button>
+                <Button variant="secondary" size="small" leadingIcon={RiLinkM} onClick={() => act("link")}>
+                  Copy link
                 </Button>
                 {canShareFiles && (
                   <Button variant="secondary" size="small" leadingIcon={RiShareLine} onClick={() => act("share")} disabled={!can}>

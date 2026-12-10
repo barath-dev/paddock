@@ -5,6 +5,10 @@ name: Homepage
 # too, so a broken build shows before merging, but only main is published. Pages has to be set
 # to "GitHub Actions" once, in the repository's settings, and the domain is set there too:
 # with a workflow, Pages ignores a CNAME file.
+#
+# Every build takes the live leaderboard and makes each person's link page, paddockcli.com/u/<login>/,
+# with their 3D card as its preview (`npm run build:live`). Totals arrive once a day, and someone
+# who joins gets their page at the next build, so it's also rebuilt every four hours.
 on:
   push:
     branches: [main]
@@ -12,6 +16,8 @@ on:
   pull_request:
     paths: ['web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '23 */4 * * *'
 
 permissions:
   contents: read
@@ -32,7 +38,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       # The exact versions in package-lock.json, with no install scripts run.
       - run: npm ci --ignore-scripts
-      - run: npm run build
+      # The leaderboard, the site, then each person's card, drawn in the runner's Chrome.
+      - run: npm run build:live
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
