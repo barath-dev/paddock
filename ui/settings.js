@@ -352,13 +352,16 @@
 
   async function openGithub() {
     const code = github.signIn.userCode;
+    // The tab first, while the click still counts: opened after the copy, a browser takes it
+    // for a pop-up and blocks it.
+    const tab = window.open(github.signIn.verificationUri, '_blank');
+    if (tab) tab.opener = null;
     try {
       await navigator.clipboard.writeText(code);
-      toast('Code copied. Paste it on the GitHub page.');
+      toast(tab ? 'Code copied. Paste it on the GitHub page.' : `Code copied. Your browser blocked the GitHub tab: open ${github.signIn.verificationUri} and paste it there.`);
     } catch {
       toast(`Enter ${code} on the GitHub page.`);
     }
-    window.open(github.signIn.verificationUri, '_blank', 'noopener,noreferrer');
   }
 
   async function cancelGithub() {
@@ -1080,6 +1083,93 @@
   }
 
   window.ccSettings = { open, close };
+
+  // --------------------------------------------- connecting GitHub, on opening
+  // Every time Paddock opens and GitHub is not connected, it asks first: Sign in with GitHub,
+  // a code instead, or carry on without it until Paddock is opened again.
+
+  const LATER = 'cc-github-later';
+  let prompting = false;
+
+  async function promptGithub() {
+    if (prompting || !(window.ccToken || store('cc-token'))) return;
+    try {
+      if (sessionStorage.getItem(LATER)) return;
+    } catch { /* no session storage: ask */ }
+    // After What's new, not on top of it.
+    if (showingNews) {
+      setTimeout(promptGithub, 1500);
+      return;
+    }
+    try {
+      github = await api('/api/github');
+    } catch {
+      return;
+    }
+    if (github.connected) return;
+    prompting = true;
+    const dialog = h('dialog', { class: 'st-dialog cc-connect', 'aria-labelledby': 'cc-connect-title' });
+    const body = h('div', { class: 'st-form' });
+    dialog.append(body);
+    let poll = null;
+    const later = () => {
+      try { sessionStorage.setItem(LATER, '1'); } catch { /* asked again next time */ }
+      dialog.close();
+    };
+    const waitForGithub = () => {
+      clearInterval(poll);
+      poll = setInterval(async () => {
+        try {
+          github = await api('/api/github');
+        } catch {
+          return;
+        }
+        if (github.connected) {
+          toast(`GitHub connected as @${github.login}.`);
+          dialog.close();
+        }
+      }, 2000);
+    };
+    const show = (waiting) => body.replaceChildren(...[
+      h('h3', { id: 'cc-connect-title' }, 'Connect GitHub to continue'),
+      h('p', {}, 'Paddock uses your GitHub account for your Wrapped, and for your name on the global leaderboard if you choose to join it.'),
+      h('p', { class: 'st-hint' }, 'It asks for no permissions: it sees only what anyone can see on your profile, never your repositories. Your sessions and prompts stay on this computer.'),
+      waiting && h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub, in the new tab. Approve Paddock there and this connects by itself.'),
+      h('div', { class: 'st-actions' },
+        h('div', { class: 'st-aside' },
+          h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: () => { dialog.close(); open('accounts'); connectGithub(); } }, 'Use a code instead'),
+          h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: later }, 'Continue without GitHub')),
+        h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: signIn }, icon('log-in'), waiting ? 'Open GitHub again' : 'Sign in with GitHub')),
+    ].filter(Boolean));
+    async function signIn() {
+      // Opened now, while the click still counts, so no pop-up blocker stops it.
+      const tab = window.open('', '_blank');
+      try {
+        github = await api('/api/github/connect-web', {});
+        if (tab) tab.location.href = github.url;
+        else window.location.href = github.url;
+        show(true);
+        waitForGithub();
+      } catch (err) {
+        if (tab) tab.close();
+        toast(err.message, 'error');
+      }
+    }
+    // Esc is "not now", too.
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); later(); });
+    dialog.addEventListener('close', () => {
+      clearInterval(poll);
+      dialog.remove();
+      prompting = false;
+      if (win && section === 'accounts') draw();
+    });
+    show(Boolean(github.webWaiting));
+    if (github.webWaiting) waitForGithub();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  addEventListener('load', () => setTimeout(promptGithub, 700));
 
   // Switching layout from Settings opens it again on the new page.
   try {
