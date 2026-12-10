@@ -315,6 +315,69 @@
     setInterval(tick, 2600);
   }
 
+  // ------------------------------------------------------------ wrapped: a story
+  const storyRoot = document.querySelector('[data-story]');
+  if (storyRoot) story(storyRoot);
+
+  // A made-up Wrapped that plays by itself, like the real one. Its bars across the top are
+  // its timer. Pointing at it or focusing it holds it; tapping a side or the arrow keys move.
+  function story(root, ms = 4800) {
+    const slides = [...root.querySelectorAll('.slide')];
+    const bars = [...root.querySelectorAll('.story-bars i')];
+    const band = root.closest('.band-wrapped');
+    const GLOW = ['#7209b7', '#2fd36f', '#ffd166', '#ff9f1c', '#c9184a'];
+    // The days slide's dots: a year of made-up days, with a 31-day run in white.
+    let seed = 7;
+    const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    root.querySelector('[data-dots]').append(...Array.from({ length: 21 * 13 }, (_, i) => {
+      const dot = document.createElement('i');
+      if (i >= 150 && i < 181) dot.className = 'run';
+      else if (rand() < 0.68) dot.className = 'on';
+      return dot;
+    }));
+    let at = 0;
+    let progress = 0;
+    let last = performance.now();
+    let pointer = false;
+    let focus = false;
+    const paint = () => bars.forEach((b, k) => b.style.setProperty('--f', k < at ? '1' : k > at ? '0' : progress.toFixed(4)));
+    function show(i) {
+      slides[at].hidden = true;
+      slides[at].classList.remove('is-on');
+      at = (i + slides.length) % slides.length;
+      slides[at].hidden = false;
+      void slides[at].offsetWidth; // so its parts come in again
+      slides[at].classList.add('is-on');
+      root.dataset.at = String(at);
+      band.style.setProperty('--glow', GLOW[at]);
+      progress = 0;
+      paint();
+    }
+    function step(now) {
+      const dt = Math.min(100, now - last);
+      last = now;
+      if (!reduced && !pointer && !focus && !document.hidden) {
+        progress += dt / ms;
+        if (progress >= 1) show(at + 1);
+      }
+      paint();
+      requestAnimationFrame(step);
+    }
+    for (const zone of root.querySelectorAll('[data-step]')) zone.addEventListener('click', () => show(at + Number(zone.dataset.step)));
+    root.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      show(to);
+    });
+    root.addEventListener('pointerenter', () => { pointer = true; });
+    root.addEventListener('pointerleave', () => { pointer = false; });
+    root.addEventListener('focusin', () => { focus = true; });
+    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) focus = false; });
+    root.dataset.at = '0';
+    requestAnimationFrame(step);
+  }
+
   // ------------------------------------------------------------- the usage chart
   const chartRoot = document.querySelector('[data-chart]');
   if (chartRoot) chart(chartRoot);
