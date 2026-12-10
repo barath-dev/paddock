@@ -14,6 +14,7 @@ mod codex;
 mod editors;
 mod github;
 mod history;
+mod index;
 mod logos;
 mod loops;
 mod migrate;

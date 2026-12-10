@@ -232,6 +232,9 @@ pub fn year(items: &[HistoryItem], verdicts: &[Value], from: i64, to: i64) -> Re
     if let Some(map) = answer.as_object_mut() {
         map.remove("folders");
     }
+    // The place in Paddock's global AI index, when this computer has joined it.
+    let joined = crate::index::status();
+    answer["index"] = if joined["joined"] == json!(true) { joined["place"].clone() } else { Value::Null };
     let gh = github::status();
     answer["github"] = if gh["connected"] == json!(true) && gh["figures"].is_object() {
         json!({ "login": gh["login"], "figures": gh["figures"] })
@@ -336,6 +339,45 @@ fn figures(ledger: &Ledger, from: i64, to: i64) -> Value {
         "longest": longest.filter(|l| l.prompts > 0).map(|l| json!({ "title": l.title, "prompts": l.prompts })),
         "folders": ranked.iter().map(|(cwd, _)| *cwd).collect::<Vec<_>>(),
     })
+}
+
+/// The year as the global AI index takes it (see index.rs): only numbers. `offset` is this
+/// computer's distance from UTC in minutes, so its days and hours are its own.
+pub fn totals(items: &[HistoryItem], verdicts: &[Value], from: i64, to: i64, offset: i64) -> Result<Value> {
+    let year = with_ledger(items, verdicts, false, |ledger| figures(ledger, from, to))?;
+    let hours: Vec<[u64; 4]> = serde_json::from_value(year["hours"].clone()).unwrap_or_default();
+    let sum = |i: usize| hours.iter().map(|h| h[i]).sum::<u64>();
+    let local = |hour: u64| hour as i64 * 3600 + offset * 60;
+    let mut days: Vec<i64> = hours.iter().map(|h| local(h[0]).div_euclid(86_400)).collect();
+    days.sort_unstable();
+    days.dedup();
+    let (mut streak, mut run) = (0, 0);
+    for (i, day) in days.iter().enumerate() {
+        run = if i > 0 && days[i - 1] + 1 == *day { run + 1 } else { 1 };
+        streak = streak.max(run);
+    }
+    let mut clock = [0u64; 24];
+    for h in &hours {
+        clock[(local(h[0]).rem_euclid(86_400) / 3600) as usize] += h[1];
+    }
+    let peak = (0..24).max_by_key(|&h| (clock[h], std::cmp::Reverse(h))).unwrap_or(0);
+    let model: String = year["models"][0]["id"].as_str().unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || ".-_".contains(*c)).take(64).collect();
+    let folders: Vec<String> = year["folders"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect();
+    let git = git_year(&folders, from * HOUR_MS, to * HOUR_MS);
+    Ok(json!({
+        "tokens": sum(1),
+        "fresh": sum(2),
+        "output": sum(3),
+        "days": days.len(),
+        "streak": streak,
+        "peakHour": peak,
+        "conversations": year["conversations"],
+        "prompts": year["prompts"],
+        "projects": year["projectCount"],
+        "commits": git["commits"].as_u64().unwrap_or(0),
+        "claudeCommits": git["claude"].as_u64().unwrap_or(0),
+        "topModel": model,
+    }))
 }
 
 // ------------------------------------------------------------------------- git

@@ -115,6 +115,29 @@ name on a leaderboard if you choose to join one.
 - Nothing is sent to GitHub until you connect, and nothing about your sessions is sent at
   all: Paddock only reads from GitHub. It uses the system's `curl`.
 
+## The global AI index
+
+**Settings › Accounts › Global AI index** shows where your year sits among everyone who joined,
+like "top 4% by tokens", and puts your GitHub name on the
+[leaderboard](https://paddockcli.com/#leaderboard) if you choose. It is **off** until you join.
+
+- Once a day while Paddock is open, these totals for this year go to `api.paddockcli.com`:
+  - tokens: all of them, without cache reads, and output
+  - days used, and your longest streak
+  - your busiest hour
+  - how many conversations, prompts and projects
+  - your commits, and those Claude co-wrote
+  - the model you used most
+
+  Never your prompts, project or folder names, or paths.
+- Your computer is a random id with a secret only it knows, kept in `index.json`, readable
+  only by you. **Leave…** deletes everything this computer sent, for every year, then forgets
+  both.
+- **Show me on the leaderboard** needs GitHub connected. Paddock sends its GitHub sign-in so the
+  index can ask GitHub whose it is. The index doesn't keep it.
+- The index server is in [`index/`](index/) in this repository, with exactly what it keeps.
+  Wrapped shows your place once you've joined.
+
 ## Reporting problems
 
 **Settings › General › Report a problem** (or the **Report** button on any error message,
@@ -363,7 +386,9 @@ have a dashed outline. Working teams come first. It updates every few seconds, a
   add or change a team member. What the lead does is kept in `teams.json`.
 - Its own records are rewritten in place with the previous version kept as `<file>.bak`.
 - It talks to GitHub only to check for updates and, if you connect GitHub, to read your
-  public profile. It never sends your sessions, prompts or folders anywhere.
+  public profile. If you join the global AI index, it sends that year's totals to
+  `api.paddockcli.com` once a day (see [The global AI index](#the-global-ai-index)). It never
+  sends your sessions, prompts or folders anywhere.
 - Wrapped reads your project folders' git history with `git log` and never changes a
   repository.
 
@@ -447,6 +472,7 @@ In the settings folder above:
 | `update.json` | The last update check, and the last update installed (for What's new). |
 | `github.json` | The GitHub sign-in, if you connected GitHub (readable only by you). |
 | `github-stats.json` | Your public GitHub year as numbers and languages, read once a day. |
+| `index.json` | If you joined the global AI index: this computer's random id and secret (readable only by you), and your last place. |
 | `wrapped.json` | Each conversation's totals for Wrapped, kept after Claude Code deletes its transcript: tokens by the hour and by model, folder, title, prompt count and its most-typed words, never the prompts. Kept for two years. |
 
 `idleMinutes` in `config.json` sets how long the server waits with no page open before it

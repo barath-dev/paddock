@@ -22,6 +22,7 @@ use crate::closing;
 use crate::editors;
 use crate::github;
 use crate::history::{self, Artifact, Tokens};
+use crate::index;
 use crate::logos;
 use crate::loops;
 use crate::os;
@@ -654,6 +655,14 @@ impl App {
                 let _ = github::refresh_stats();
                 Ok(github::status())
             }
+            // The global AI index: join (or change whether the name is shown), send now, leave.
+            // The page gives its distance from UTC in minutes, so days and hours are its own.
+            "/api/index/join" => {
+                let show = body.get("show").and_then(Value::as_bool).unwrap_or(false);
+                index::join(show, body.get("offset").and_then(Value::as_i64).unwrap_or(0))
+            }
+            "/api/index/send" => index::send_now(body.get("offset").and_then(Value::as_i64)),
+            "/api/index/leave" => index::leave(),
             "/api/loops/dismiss" => {
                 // "Not a loop" (or, with dismissed false, taking that back).
                 let (account, session_id) = (need("account")?, need("sessionId")?);
@@ -842,6 +851,7 @@ fn handle(app: &App, mut request: Request) {
             "/api/teams" => app.teams(),
             "/api/diagnostics" => Ok(report::diagnostics()),
             "/api/github" => Ok(github::status()),
+            "/api/index" => Ok(index::status()),
             "/api/editors" => Ok(json!({ "editors": editors::installed().iter().map(|e| json!({ "id": e.id, "name": e.name })).collect::<Vec<_>>() })),
             _ => return respond_json(request, 404, &json!({ "error": "Not found." })),
         }
