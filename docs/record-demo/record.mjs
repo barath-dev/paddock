@@ -21,7 +21,7 @@
 // --film whats-new makes a 15-second square clip of what is new in 2.6 and 2.7, for
 // a social feed (docs/whats-new.mp4), instead of the launch film, and no still.
 // --out writes the film somewhere else.
-// --film site takes the homepage's pictures instead (site/shots/): every layout, light and dark.
+// --film site takes the homepage's pictures instead (web/public/shots/): every layout, light and dark.
 // CHROME, FFMPEG, FFPROBE and SAY name the programs if they are not in the usual place.
 // DEMO_WORK_DIR is where the frames go while recording (about 500 MB; default
 // the system's temporary folder).
@@ -1317,7 +1317,7 @@ const FILMS = {
   launch: { narration: NARRATION, tour, target: 'demo.mp4' },
   'whats-new': { narration: null, setup: setupWhatsNew, tour: tourWhatsNew, target: 'whats-new.mp4' },
   paddock: { capture: capturePaddock, film: true },
-  site: { capture: captureSite, shots: path.join(REPO, 'site', 'shots') },
+  site: { capture: captureSite, shots: path.join(REPO, 'web', 'public', 'shots') },
 };
 
 // ----------------------------------------------------------------- narration

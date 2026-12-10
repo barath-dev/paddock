@@ -1,36 +1,58 @@
 name: Homepage
 
-# Publishes site/ to GitHub Pages at https://paddockcli.com when it changes on main. Pages
-# has to be set to "GitHub Actions" once, in the repository's settings, and the domain is
-# set there too: with a workflow, Pages ignores a CNAME file.
+# Builds the site in web/ (Astro, with BoardUI's components) and publishes it to GitHub Pages
+# at https://paddockcli.com when it changes on main. A pull request that changes it is built
+# too, so a broken build shows before merging, but only main is published. Pages has to be set
+# to "GitHub Actions" once, in the repository's settings, and the domain is set there too:
+# with a workflow, Pages ignores a CNAME file.
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['web/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# One publish at a time, and a newer one does not cut an older one short.
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The exact versions in package-lock.json, with no install scripts run.
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
   publish:
     name: Publish
+    needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # One publish at a time, and a newer one does not cut an older one short.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

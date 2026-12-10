@@ -1,0 +1,11 @@
+---
+import Site from '@/layouts/Site.astro';
+import Leaderboard from '@/components/paddock/leaderboard';
+---
+<Site
+  title="Paddock leaderboard"
+  current="leaderboard"
+  description="Who used Claude Code and Codex the most this year, among everyone who joined from Paddock and chose to show their GitHub name."
+>
+  <Leaderboard client:load />
+</Site>

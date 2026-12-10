@@ -1,0 +1,269 @@
+---
+// paddockcli.com: what Paddock is, the four layouts, a session list to try, Wrapped, the
+// leaderboard, a usage chart to read, its promises, how to install it and how to support it.
+// Built with BoardUI; React loads only for the parts you use, as they come near the screen.
+import {
+  RiCheckboxCircleLine,
+  RiComputerLine,
+  RiCupLine,
+  RiEyeLine,
+  RiGithubFill,
+  RiHeart3Line,
+  RiNotification3Line,
+  RiRestartLine,
+  RiRobot2Line,
+  RiShieldCheckLine,
+  RiTeamLine,
+  RiTerminalBoxLine,
+  RiTrophyLine,
+} from '@remixicon/react';
+import Site from '@/layouts/Site.astro';
+import { Chip } from '@/components/base/badges/chip';
+import InstallBox, { BothLines } from '@/components/home/install-box';
+import ShareButton from '@/components/home/share-button';
+import LayoutsWindow from '@/components/home/layouts-window';
+import SessionsDemo, { StateChip } from '@/components/home/sessions-demo';
+import WrappedBand from '@/components/home/wrapped-band';
+import BoardTeaser from '@/components/home/board-teaser';
+import UsageChart from '@/components/home/usage-chart';
+
+const ABILITIES = [
+  { icon: RiTeamLine, title: 'Every account at once', text: 'Work, personal, a client’s: each Claude Code or Codex account keeps its own folder and login. Paddock reads them all and shows them together, grouped by project, each account in its own colour.' },
+  { icon: RiNotification3Line, title: 'Alerts when it matters', text: 'An alert can tell you the moment a session starts waiting for you, or finishes. Working, idle and done are marked too.' },
+  { icon: RiRestartLine, title: 'Close and resume', text: 'Close stops a session and keeps its conversation. Resume opens any conversation again in a terminal, in its folder, with the account it ran in.' },
+  { icon: RiEyeLine, title: 'Worth a look', text: 'Sessions that seem to be going round in circles, with the same error coming back after each fix, are marked so you can step in, judged against your own usual.' },
+  { icon: RiRobot2Line, title: 'Teams of sub-agents', text: 'See a session’s sub-agents at work, add members with a model and a job, and run the team in the background.' },
+];
+const PROMISES = [
+  'It never deletes or moves anything in your account folders.',
+  'Close only stops a session. Its conversation stays, ready to resume.',
+  'Removing an account only hides it. Its folder, login and history stay on disk.',
+  'Your sessions, prompts and folders never leave your computer.',
+  'The page talks only to Paddock on your own machine, which wants its key on every request.',
+];
+const WAYS = [
+  { icon: RiGithubFill, name: 'GitHub Sponsors', text: 'Monthly or once. GitHub takes no fee.', href: 'https://github.com/sponsors/barath-dev' },
+  { icon: RiCupLine, name: 'Buy Me a Coffee', text: 'Once, with any card. No account needed.', href: 'https://buymeacoffee.com/barathwaj' },
+  { icon: RiHeart3Line, name: 'Ko-fi', text: 'Once or monthly, by card or PayPal.', href: 'https://ko-fi.com/barathwajk' },
+];
+
+const wrap = 'mx-auto w-full max-w-6xl px-4 sm:px-6';
+const h2 = 'text-title-1-semibold text-text-primary sm:text-display-4-semibold';
+const lead = 'text-headline-regular text-text-secondary';
+const code = 'rounded-md bg-background-secondary-default px-1.5 py-0.5 font-mono text-[0.9em] text-text-primary';
+---
+<Site
+  title="Paddock: every Claude Code and Codex session, in one place"
+  description="See, close and resume every Claude Code and Codex session across all your accounts, from one page on your own computer. Free and open source, for macOS, Linux and Windows."
+  home
+>
+  <!-- What it is, and the install line. -->
+  <section class="pt-12 pb-20 sm:pt-20" aria-labelledby="hero-title">
+    <div class={wrap}>
+      <div class="flex max-w-4xl flex-col items-start gap-6">
+        <a href="/leaderboard/" class="group inline-flex items-center gap-2 rounded-full border border-border-button-default bg-background-primary-default py-1 ps-1 pe-3 text-body-medium text-text-primary shadow-xs transition-colors duration-150 outline-none hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+          <Chip variant="caption" color="lime" className="rounded-full px-2">New in 2.13</Chip>
+          <RiTrophyLine className="size-4 text-foreground-icon-secondary" aria-hidden />
+          The global AI leaderboard
+        </a>
+        <h1 id="hero-title" class="font-display text-[40px] leading-[1.02] font-[780] tracking-[-0.03em] text-text-primary [font-stretch:108%] sm:text-[60px] lg:text-[72px]">
+          Every Claude Code and Codex session on your machine, in one place.
+        </h1>
+        <p class={`max-w-2xl ${lead} sm:text-[19px] sm:leading-7`}>
+          See what needs you, close what’s finished and pick any conversation up again, across every account you use. One small program that runs on your own
+          computer, for macOS, Linux and Windows.
+        </p>
+        <div class="w-full touch:hidden">
+          <InstallBox client:load />
+        </div>
+        <!-- Phones and tablets: Paddock installs on a computer, so say so instead. -->
+        <div class="hidden w-full max-w-2xl items-start gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-4 touch:flex">
+          <RiComputerLine className="mt-0.5 size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
+          <div class="flex flex-col items-start gap-3">
+            <p class="text-body-regular text-text-secondary">
+              <b class="font-semibold text-text-primary">Paddock runs on your computer.</b> Open paddockcli.com on the Mac, Linux or Windows computer where you use
+              Claude Code or Codex, and install it there with one line.
+            </p>
+            <ShareButton client:load />
+          </div>
+        </div>
+      </div>
+
+      <div id="looks" class="mt-20 flex flex-col gap-6 sm:mt-24" aria-labelledby="looks-title">
+        <h2 id="looks-title" class={h2}>The same sessions, four ways to look at them</h2>
+        <LayoutsWindow client:visible />
+      </div>
+    </div>
+  </section>
+
+  <!-- A list that lives, and what else it does. -->
+  <section id="does" class="bg-background-secondary-default py-20 sm:py-24" aria-labelledby="does-title">
+    <div class={wrap}>
+      <div class="flex max-w-2xl flex-col gap-3">
+        <h2 id="does-title" class={h2}>What needs you comes first</h2>
+        <p class={lead}>Every session from every account in one list, sorted by what it wants from you.</p>
+      </div>
+
+      <div class="mt-12 grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+        <div class="flex flex-col gap-4 text-body-regular text-text-secondary lg:pt-2">
+          <p>These sessions are made up, and they change on their own the way real ones do: one finishes, another stops to ask you something and moves to the top.</p>
+          <p>
+            <b class="font-semibold text-text-primary">Answer</b> one that needs you, <b class="font-semibold text-text-primary">close</b> one that’s done, and <b class="font-semibold text-text-primary">resume</b> what you closed.
+            Turn on <b class="font-semibold text-text-primary">Alerts</b> to hear about it the moment one starts waiting.
+          </p>
+          <ul class="mt-2 flex flex-col gap-2.5" aria-label="What the states mean">
+            <li class="flex items-center gap-3"><StateChip state="needs" />waiting for an answer or a permission</li>
+            <li class="flex items-center gap-3"><StateChip state="working" />busy, nothing for you to do</li>
+            <li class="flex items-center gap-3"><StateChip state="done" />finished its turn</li>
+          </ul>
+        </div>
+        <SessionsDemo client:visible />
+      </div>
+
+      <ul class="mt-20 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {ABILITIES.map((a) => (
+          <li class="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-5">
+            <span class="flex size-9 items-center justify-center rounded-xl bg-background-secondary-default">
+              <a.icon className="size-5 text-foreground-icon-primary" aria-hidden />
+            </span>
+            <h3 class="text-headline-semibold text-text-primary">{a.title}</h3>
+            <p class="text-body-regular text-text-secondary">{a.text}</p>
+          </li>
+        ))}
+        <li class="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-5">
+          <span class="flex size-9 items-center justify-center rounded-xl bg-background-secondary-default">
+            <RiTerminalBoxLine className="size-5 text-foreground-icon-primary" aria-hidden />
+          </span>
+          <h3 class="text-headline-semibold text-text-primary">From the terminal too</h3>
+          <p class="text-body-regular text-text-secondary">
+            <code class={code}>paddock list</code>, <code class={code}>history</code>, <code class={code}>close</code> and the account commands do the same from a
+            shell, and every account gets a shortcut like <code class={code}>claude-work</code>.
+          </p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="wrapped" aria-labelledby="wrapped-title">
+    <WrappedBand client:visible />
+  </section>
+
+  <section id="leaderboard" class="py-20 sm:py-24" aria-labelledby="board-title">
+    <div class={wrap}>
+      <BoardTeaser client:visible />
+    </div>
+  </section>
+
+  <section id="usage" class="bg-background-secondary-default py-20 sm:py-24" aria-labelledby="usage-title">
+    <div class={`${wrap} grid items-start gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-14`}>
+      <div class="flex flex-col gap-4">
+        <h2 id="usage-title" class={h2}>Where the tokens went</h2>
+        <p class="text-body-regular text-text-secondary">
+          Usage counts both tools across every account: today, the last week, month or year against the same time before, day by day, when in the week you
+          work, and by project, session, account and model.
+        </p>
+        <p class="text-body-regular text-text-secondary">
+          Most tokens are the model re-reading your conversation. Switch to <b class="font-semibold text-text-primary">without cache reads</b> to see the work
+          itself, or <b class="font-semibold text-text-primary">output only</b> for what was written back.
+        </p>
+      </div>
+      <UsageChart client:only="react">
+        <div slot="fallback" class="aspect-[4/3] w-full rounded-3xl border border-border-button-default bg-background-primary-default sm:aspect-[16/11]" aria-hidden="true"></div>
+      </UsageChart>
+    </div>
+  </section>
+
+  <section id="never" class="py-20 sm:py-24" aria-labelledby="never-title">
+    <div class={wrap}>
+      <div class="grid gap-10 rounded-3xl bg-[#16202b] p-6 text-[#e8eef4] sm:p-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-14">
+        <div class="flex flex-col gap-3">
+          <span class="flex size-11 items-center justify-center rounded-2xl bg-white/8">
+            <RiShieldCheckLine className="size-6 text-[#16a394]" aria-hidden />
+          </span>
+          <h2 id="never-title" class="text-title-1-semibold text-white sm:text-display-4-semibold">What it never does</h2>
+          <p class="text-body-regular text-[#91a0b0]">The page can end processes, so these are promises, and the test suite checks the first one on every run.</p>
+        </div>
+        <ul class="flex flex-col divide-y divide-white/10">
+          {PROMISES.map((p) => (
+            <li class="flex items-start gap-3 py-3.5 text-headline-regular first:pt-0 last:pb-0">
+              <RiCheckboxCircleLine className="mt-0.5 size-5 shrink-0 text-[#16a394]" aria-hidden />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="bg-background-secondary-default py-20 sm:py-24" aria-labelledby="install-title">
+    <div class={wrap}>
+      <div class="flex max-w-2xl flex-col gap-3">
+        <h2 id="install-title" class={h2}>Install</h2>
+        <p class={lead}>One line in a terminal, a few questions, and it’s running.</p>
+      </div>
+      <ol class="mt-12 grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <li class="flex flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6 lg:row-span-2">
+          <div class="flex items-start gap-4">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-500 text-headline-semibold text-white">1</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="text-title-3-semibold text-text-primary">Run the install line in a terminal</h3>
+              <p class="text-body-regular text-text-secondary">It downloads the program for your system and checks it against the release’s SHA&#8209;256 list.</p>
+            </div>
+          </div>
+          <div class="touch:hidden">
+            <BothLines client:visible />
+          </div>
+          <div class="hidden items-start gap-3 rounded-2xl bg-background-secondary-default p-4 touch:flex">
+            <RiComputerLine className="mt-0.5 size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
+            <div class="flex flex-col items-start gap-3">
+              <p class="text-body-regular text-text-secondary">Open this page on your computer to copy the install line.</p>
+              <ShareButton client:load />
+            </div>
+          </div>
+        </li>
+        <li class="flex items-start gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-background-secondary-default text-headline-semibold text-text-primary">2</span>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-title-3-semibold text-text-primary">Answer a few questions</h3>
+            <p class="text-body-regular text-text-secondary">
+              The command name, the port, a clickable shortcut, which accounts to add and automatic updates. Each has a default, so pressing Enter through them
+              works.
+            </p>
+          </div>
+        </li>
+        <li class="flex items-start gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5 sm:p-6">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-background-secondary-default text-headline-semibold text-text-primary">3</span>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-title-3-semibold text-text-primary">Type <code class={code}>paddock</code></h3>
+            <p class="text-body-regular text-text-secondary">
+              The page opens in your browser. Paddock keeps itself up to date, and <code class={code}>paddock setup</code> changes any answer later.
+            </p>
+          </div>
+        </li>
+      </ol>
+      <p class="mt-6 max-w-3xl text-body-regular text-text-tertiary">
+        You need Claude Code or Codex on the same computer. Paddock is open source under the MIT licence, and is not affiliated with Anthropic or OpenAI.
+      </p>
+    </div>
+  </section>
+
+  <section id="support" class="py-20 sm:py-24" aria-labelledby="support-title">
+    <div class={wrap}>
+      <div class="flex max-w-2xl flex-col gap-3">
+        <h2 id="support-title" class={h2}>Support Paddock</h2>
+        <p class={lead}>Paddock is free and open source. If it saves you time, you can help keep it going.</p>
+      </div>
+      <ul class="mt-10 grid gap-4 sm:grid-cols-3">
+        {WAYS.map((w) => (
+          <li>
+            <a href={w.href} class="flex h-full flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-5 transition-[border-color,box-shadow] duration-150 outline-none hover:border-border-button-hover hover:shadow-card focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+              <w.icon className="size-6 text-foreground-icon-primary" aria-hidden />
+              <strong class="text-headline-semibold text-text-primary">{w.name}</strong>
+              <span class="text-body-regular text-text-secondary">{w.text}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Site>
