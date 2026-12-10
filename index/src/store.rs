@@ -2,6 +2,8 @@
 //! existing database, reached through a login that can use only that schema (its search
 //! path points there), so the names here are unqualified.
 
+use std::time::Duration;
+
 use postgres::{Client, NoTls};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -67,8 +69,19 @@ pub struct Store {
 }
 
 impl Store {
+    /// The one connection the server shares. One that dies quietly (Postgres restarted, the
+    /// network between went away) is noticed in seconds rather than when the system gives up on
+    /// it many minutes later, while every request waits behind it; the next request reconnects.
     pub fn connect(url: &str) -> Result<Store, postgres::Error> {
-        let mut client = Client::connect(url, NoTls)?;
+        let mut config: postgres::Config = url.parse()?;
+        config
+            .connect_timeout(Duration::from_secs(5))
+            .tcp_user_timeout(Duration::from_secs(10))
+            .keepalives(true)
+            .keepalives_idle(Duration::from_secs(30))
+            .keepalives_interval(Duration::from_secs(10))
+            .keepalives_retries(3);
+        let mut client = config.connect(NoTls)?;
         client.batch_execute(SCHEMA)?;
         Ok(Store { client })
     }

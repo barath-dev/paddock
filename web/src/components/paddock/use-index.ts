@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MEASURES, sampleIndex, type Index, type Measure } from "./data";
 
 /**
@@ -60,11 +60,18 @@ function source() {
   };
 }
 
+/** Each try gets this long, and there are this many, this far apart, before "can't be reached". */
+const TIMEOUT = 8000;
+const TRIES = 3;
+const WAITS = [1500, 4000];
+
 export function useIndex(by: Measure, year: number, enabled: boolean) {
   const [data, setData] = useState<Index | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [attempt, setAttempt] = useState(0);
   const [sampled, setSampled] = useState(false);
+  // Which measure and year the data on the page is for.
+  const shown = useRef("");
 
   useEffect(() => {
     if (!enabled) return;
@@ -82,28 +89,45 @@ export function useIndex(by: Measure, year: number, enabled: boolean) {
     }
     // Another measure or year asked for since: this answer is no longer wanted.
     let replaced = false;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const gone = new AbortController();
+    const key = `${by}:${year}`;
     // Reading it again (a refresh): keep what's shown until the answer.
     setState((s) => (s === "ready" || s === "empty" ? s : "loading"));
-    fetch(`${base}/v1/index?year=${year}&by=${by}&limit=100`, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.json() as Promise<Index>;
-      })
-      .then((index) => {
+    (async () => {
+      // A blip (a slow network, a server reconnecting) shouldn't end on "can't be reached": try a
+      // few times, a little apart, first.
+      for (let tried = 1; ; tried++) {
+        const controller = new AbortController();
+        const stop = () => controller.abort();
+        gone.signal.addEventListener("abort", stop);
+        const timer = setTimeout(stop, TIMEOUT);
+        try {
+          const response = await fetch(`${base}/v1/index?year=${year}&by=${by}&limit=100`, { signal: controller.signal });
+          if (!response.ok) throw new Error(String(response.status));
+          const index = (await response.json()) as Index;
+          if (replaced) return;
+          shown.current = key;
+          setData(index);
+          setState(index.leaderboard.length ? "ready" : "empty");
+          return;
+        } catch {
+          if (replaced) return;
+          if (tried >= TRIES) {
+            // Still nothing. A quiet re-read keeps what's on the page; a new measure or year says so.
+            setState((s) => (shown.current === key && (s === "ready" || s === "empty") ? s : "down"));
+            return;
+          }
+        } finally {
+          clearTimeout(timer);
+          gone.signal.removeEventListener("abort", stop);
+        }
+        await new Promise((resolve) => setTimeout(resolve, WAITS[tried - 1]));
         if (replaced) return;
-        setData(index);
-        setState(index.leaderboard.length ? "ready" : "empty");
-      })
-      .catch(() => {
-        if (!replaced) setState("down");
-      })
-      .finally(() => clearTimeout(timer));
+      }
+    })();
     return () => {
       replaced = true;
-      clearTimeout(timer);
-      controller.abort();
+      gone.abort();
     };
   }, [by, year, enabled, attempt]);
 
