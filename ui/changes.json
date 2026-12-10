@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.11.0",
+    "date": "2026-12-10",
+    "title": "The global AI index",
+    "notes": [
+      "See where your year sits among everyone who joined Paddock's global AI index, like “top 4% by tokens”, in Settings › Accounts › Global AI index. It is off until you join, and Wrapped's last slide shows your place once you have.",
+      "Once a day while Paddock is open, only this year's totals are sent to api.paddockcli.com: tokens, days used and your longest streak, your busiest hour, how many conversations, prompts and projects, your commits and those Claude co-wrote, and your top model. Never prompts, project or folder names, or paths.",
+      "Choose whether your GitHub name is on the leaderboard at paddockcli.com. Only GitHub can confirm it is yours, so it needs GitHub connected; the index does not keep Paddock's GitHub sign-in.",
+      "Leave the index any time: everything this computer sent is deleted from the server. The server is open source, in index/ in Paddock's repository."
+    ]
+  },
+  {
     "version": "2.10.0",
     "date": "2026-12-10",
     "title": "Your year, wrapped",
