@@ -2,9 +2,10 @@ import { int, MEASURES, ORDER, tok, type Measure } from "./data";
 import { peopleCount, topShare } from "./use-index";
 
 /**
- * A card of your place on the leaderboard, drawn on a canvas to post: square (1080×1080) for
- * feeds, story (1080×1920) for stories. The leaderboard's own look: you on the podium's middle
- * step with your rank, the share of everyone you're in, and your four numbers.
+ * A card of your place on the leaderboard. `drawFace` draws the face of the 3D card
+ * (card-3d.ts): your rank on a band in your medal's colour, the share of everyone you're in,
+ * and your four numbers. `renderCard` draws the flat podium card, square (1080×1080) or story
+ * (1080×1920), for browsers without WebGL.
  *
  * Canvas can't read the site's CSS tokens, so their values are here: keep them in step with
  * styles/site.css and BoardUI's theme.css.
@@ -43,7 +44,7 @@ const DISPLAY = '"Archivo", "Inter Variable", system-ui, sans-serif';
 const TEXT = '"Inter Variable", system-ui, sans-serif';
 
 /** The fonts the card is set in, loaded before drawing so the canvas doesn't fall back. */
-async function fontsReady() {
+export async function fontsReady() {
   try {
     await Promise.all([
       document.fonts.load(`800 120px ${DISPLAY}`),
@@ -80,7 +81,7 @@ export function loadAvatar(login: string): Promise<HTMLImageElement | null> {
 type Text = { size: number; weight?: number; family?: string; color?: string; align?: CanvasTextAlign; max?: number; track?: number };
 
 /** Text that shrinks to fit `max`, then ends in an ellipsis if it still doesn't. */
-function write(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, t: Text) {
+export function write(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, t: Text) {
   const { size, weight = 400, family = TEXT, color = INK, align = "left", max, track = 0 } = t;
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
@@ -109,7 +110,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** The Paddock mark: the navy tile with the three account colours, as in the header. */
-function mark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+export function mark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   const k = size / 32;
   roundRect(ctx, x, y, size, size, 7 * k, "#16202b");
   [
@@ -161,7 +162,7 @@ function podium(ctx: CanvasRenderingContext2D, card: CardData, cx: number, floor
 }
 
 /** "Top 4% by tokens" and "of 1,204 people on the global AI leaderboard", or the first one's. */
-function standing(card: CardData) {
+export function standing(card: CardData) {
   if (card.people <= 1) return { head: "The first one on the leaderboard", sub: `The global AI leaderboard for Claude Code and Codex, ${card.year}` };
   return { head: `Top ${topShare(card.place, card.people)}% by ${MEASURES[card.by].name}`, sub: `of ${peopleCount(card.people)} on the global AI leaderboard` };
 }
@@ -231,7 +232,81 @@ export function drawCard(ctx: CanvasRenderingContext2D, layout: Layout, card: Ca
   write(ctx, "Join from Paddock", W - M, foot, { size: story ? 30 : 24, weight: 500, color: FAINT, align: "right" });
 }
 
-/** The card as a PNG. */
+// ------------------------------------------------------------------ the 3D card's face
+
+/** The face of the 3D card, portrait 5:7. */
+export const FACE = { w: 1000, h: 1400 };
+
+/**
+ * The face: the mark and the year; your picture and name; your rank and how high that is on a
+ * band in your medal's colour; how many people; your four numbers; where to find it.
+ */
+export function drawFace(ctx: CanvasRenderingContext2D, card: CardData) {
+  const { w: W, h: H } = FACE;
+  const M = 70;
+  const alone = card.people <= 1;
+  const step = STEPS[card.place as 1 | 2 | 3] ?? STEPS.other;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, 380, 0, W / 2, 380, 520);
+  glow.addColorStop(0, "rgba(20, 184, 166, 0.13)");
+  glow.addColorStop(1, "rgba(20, 184, 166, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  mark(ctx, M, 62, 60);
+  write(ctx, "Paddock", M + 78, 62 + 45, { size: 44, weight: 700, family: DISPLAY, track: -0.5 });
+  write(ctx, `${card.year} leaderboard`, W - M, 62 + 43, { size: 32, weight: 500, color: FAINT, align: "right" });
+
+  portrait(ctx, card, W / 2, 360, 230);
+  write(ctx, `@${card.login}`, W / 2, 568, { size: 46, weight: 600, align: "center", max: W - 2 * M - 40 });
+
+  // The band: your rank, and how high that is.
+  const bandY = 622;
+  const bandH = 252;
+  roundRect(ctx, M, bandY, W - 2 * M, bandH, 36, step.fill);
+  write(ctx, `#${int(card.place)}`, M + 44, bandY + bandH * 0.71, { size: 168, weight: 800, family: DISPLAY, color: step.ink, max: 430, track: -4 });
+  const right = W - M - 44;
+  if (alone) {
+    write(ctx, "The first one", right, bandY + 118, { size: 56, weight: 800, family: DISPLAY, color: step.ink, align: "right", max: 380, track: -1 });
+    write(ctx, "on the leaderboard", right, bandY + 172, { size: 32, weight: 500, color: step.ink, align: "right", max: 380 });
+  } else {
+    write(ctx, `Top ${topShare(card.place, card.people)}%`, right, bandY + 128, { size: 76, weight: 800, family: DISPLAY, color: step.ink, align: "right", max: 380, track: -1.5 });
+    write(ctx, `by ${MEASURES[card.by].name}`, right, bandY + 182, { size: 34, weight: 500, color: step.ink, align: "right", max: 380 });
+  }
+  write(ctx, alone ? `The global AI leaderboard for Claude Code and Codex, ${card.year}` : `of ${peopleCount(card.people)} on the global AI leaderboard`, W / 2, 948, {
+    size: 32,
+    color: MUTED,
+    align: "center",
+    max: W - 2 * M,
+  });
+
+  tiles(ctx, card, M, 996, W - 2 * M, 2, 138, 18, 56, 28);
+
+  write(ctx, "paddockcli.com/leaderboard", M, H - 52, { size: 32, weight: 600, color: TEAL });
+  write(ctx, "Join from Paddock", W - M, H - 52, { size: 30, weight: 500, color: FAINT, align: "right" });
+}
+
+/** The face as a canvas, ready to become the 3D card's texture. */
+export async function faceCanvas(card: CardData): Promise<HTMLCanvasElement> {
+  await fontsReady();
+  const canvas = document.createElement("canvas");
+  canvas.width = FACE.w;
+  canvas.height = FACE.h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser can’t draw the card.");
+  drawFace(ctx, card);
+  return canvas;
+}
+
+/** The story picture's heading, above the 3D card. */
+export function storyHeading(ctx: CanvasRenderingContext2D, w: number) {
+  write(ctx, "My place on the", 80, 250, { size: 76, weight: 800, family: DISPLAY, track: -2, max: w - 160 });
+  write(ctx, "global AI leaderboard", 80, 336, { size: 76, weight: 800, family: DISPLAY, track: -2, max: w - 160 });
+}
+
+/** The flat card as a PNG, where there's no WebGL for the 3D one. */
 export async function renderCard(layout: Layout, card: CardData): Promise<Blob> {
   await fontsReady();
   const { w, h } = SIZES[layout];
