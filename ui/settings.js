@@ -352,13 +352,16 @@
 
   async function openGithub() {
     const code = github.signIn.userCode;
+    // The tab first, while the click still counts: opened after the copy, a browser takes it
+    // for a pop-up and blocks it.
+    const tab = window.open(github.signIn.verificationUri, '_blank');
+    if (tab) tab.opener = null;
     try {
       await navigator.clipboard.writeText(code);
-      toast('Code copied. Paste it on the GitHub page.');
+      toast(tab ? 'Code copied. Paste it on the GitHub page.' : `Code copied. Your browser blocked the GitHub tab: open ${github.signIn.verificationUri} and paste it there.`);
     } catch {
       toast(`Enter ${code} on the GitHub page.`);
     }
-    window.open(github.signIn.verificationUri, '_blank', 'noopener,noreferrer');
   }
 
   async function cancelGithub() {
@@ -383,7 +386,10 @@
       danger: true,
       onConfirm: async () => { github = await api('/api/github/disconnect', {}); },
     });
-    if (ok) toast('GitHub disconnected.');
+    if (ok) {
+      toast('GitHub disconnected.');
+      promptGithub();
+    }
     draw();
   }
 
@@ -1080,6 +1086,141 @@
   }
 
   window.ccSettings = { open, close };
+
+  // --------------------------------------------- connecting GitHub, on opening
+  // Paddock's page needs GitHub connected. Every time it opens without it, this comes first and
+  // stays until GitHub is connected: Sign in with GitHub (the web sign-in), or a code (GitHub's
+  // device flow, which talks only to GitHub), both right here. The command line is not asked.
+
+  let prompting = false;
+
+  async function promptGithub() {
+    if (prompting || !(window.ccToken || store('cc-token'))) return;
+    // After What's new, not on top of it.
+    if (showingNews) {
+      setTimeout(promptGithub, 1500);
+      return;
+    }
+    try {
+      github = await api('/api/github');
+    } catch {
+      return;
+    }
+    if (github.connected) return;
+    prompting = true;
+    close();
+    const dialog = h('dialog', { class: 'st-dialog cc-connect', 'aria-labelledby': 'cc-connect-title' });
+    const body = h('div', { class: 'st-form' });
+    dialog.append(body);
+    let poll = null;
+    let failed = '';
+    const intro = () => [
+      h('h3', { id: 'cc-connect-title' }, 'Connect GitHub to continue'),
+      h('p', {}, 'Paddock needs your GitHub account. It is who you are in your Wrapped, and on the global leaderboard if you choose to join it.'),
+      h('p', { class: 'st-hint' }, 'It asks for no permissions: it sees only what anyone can see on your profile, never your repositories. Your sessions and prompts stay on this computer.'),
+      failed && h('p', { class: 'st-hint st-warn', role: 'alert' }, failed),
+    ];
+    const watch = () => {
+      clearInterval(poll);
+      poll = setInterval(async () => {
+        try {
+          github = await api('/api/github');
+        } catch {
+          return;
+        }
+        if (github.connected) {
+          toast(`GitHub connected as @${github.login}.`);
+          dialog.close();
+        } else if (github.signIn && github.signIn.error) {
+          failed = github.signIn.error;
+          clearInterval(poll);
+          show('start');
+        }
+      }, 2000);
+    };
+    // 'start', 'web' (the browser is on GitHub) or 'code' (a code to enter on GitHub).
+    function show(step) {
+      const parts = [...intro()];
+      if (step === 'web') {
+        parts.push(h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub, in the new tab. Approve Paddock there and this connects by itself.'));
+      }
+      if (step === 'code' && github.signIn) {
+        parts.push(
+          h('p', { class: 'st-hint' }, 'Enter this code on GitHub, then approve Paddock:'),
+          h('p', { class: 'st-code', 'aria-label': `Code ${github.signIn.userCode.split('').join(' ')}` }, github.signIn.userCode),
+          h('p', { class: 'st-hint', role: 'status' }, 'Waiting for you on GitHub. This connects by itself.'));
+      }
+      parts.push(h('div', { class: 'st-actions' },
+        h('div', { class: 'st-aside' },
+          step === 'code'
+            ? h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: webSignIn }, 'Sign in with GitHub instead')
+            : h('button', { type: 'button', class: 'st-btn st-btn-text', onclick: codeSignIn, title: 'GitHub’s code sign-in: works even when Paddock’s sign-in server can’t be reached' }, 'Use a code instead')),
+        step === 'code'
+          ? h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: openCode }, icon('copy'), 'Copy code and open GitHub')
+          : h('button', { type: 'button', class: 'st-btn st-btn-primary', autofocus: true, onclick: webSignIn }, icon('log-in'), step === 'web' ? 'Open GitHub again' : 'Sign in with GitHub')));
+      body.replaceChildren(...parts.filter(Boolean));
+    }
+    async function webSignIn() {
+      // Opened now, while the click still counts, so no pop-up blocker stops it.
+      const tab = window.open('', '_blank');
+      failed = '';
+      try {
+        github = await api('/api/github/connect-web', {});
+        if (tab) tab.location.href = github.url;
+        else window.location.href = github.url;
+        show('web');
+        watch();
+      } catch (err) {
+        if (tab) tab.close();
+        failed = `${err.message} Try a code instead.`;
+        show('start');
+      }
+    }
+    async function codeSignIn() {
+      failed = '';
+      try {
+        github = await api('/api/github/connect', {});
+        show('code');
+        watch();
+      } catch (err) {
+        failed = err.message;
+        show('start');
+      }
+    }
+    async function openCode() {
+      const code = github.signIn.userCode;
+      // The tab first, while the click still counts; then the copy.
+      const tab = window.open(github.signIn.verificationUri, '_blank');
+      if (tab) tab.opener = null;
+      try {
+        await navigator.clipboard.writeText(code);
+        toast(tab ? 'Code copied. Paste it on the GitHub page.' : `Code copied. Open ${github.signIn.verificationUri} and paste it there.`);
+      } catch {
+        toast(`Enter ${code} on the GitHub page.`);
+      }
+    }
+    // It stays until GitHub is connected: Esc does not close it.
+    dialog.addEventListener('cancel', (event) => event.preventDefault());
+    dialog.addEventListener('close', () => {
+      clearInterval(poll);
+      dialog.remove();
+      prompting = false;
+      if (win && section === 'accounts') draw();
+    });
+    if (github.signIn && !github.signIn.error) {
+      show('code');
+      watch();
+    } else if (github.webWaiting) {
+      show('web');
+      watch();
+    } else {
+      show('start');
+    }
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  addEventListener('load', () => setTimeout(promptGithub, 700));
 
   // Switching layout from Settings opens it again on the new page.
   try {
