@@ -468,6 +468,26 @@ button { font: inherit; color: inherit; }
 .steps li:first-child { grid-column: 1 / -1; }
 .note { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; max-width: 44em; }
 
+/* Paddock installs on a computer, so on a phone or tablet the install lines (the hero's and
+   step 1's) give way to a note that says so, with a button to send the page on (site.js). */
+.away { display: none; }
+.away-icon { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.away p { color: var(--muted); }
+.away b { color: var(--ink); font-weight: 720; }
+.away-share { justify-self: start; border: 0; border-radius: 10px; padding: 11px 18px; background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 700; cursor: pointer; }
+@media (hover: none) and (pointer: coarse) {
+  .get, .steps .lines { display: none; }
+  .away { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px 14px; align-items: start; }
+  .away-share { grid-column: 2; }
+  .away-hero { margin-top: 28px; max-width: 34em; padding: 18px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+  .away-step { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--paper); }
+  .away-step p { margin: 0; }
+  /* Fingers, not a pointer: room enough to tap. */
+  .sections a { padding-block: 10px; }
+  .theme { width: 44px; height: 44px; }
+  .foot a { padding-block: 6px; }
+}
+
 /* ------------------------------------------------------------- support */
 .ways { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .ways a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 18px 20px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-decoration: none; }
@@ -495,7 +515,12 @@ button { font: inherit; color: inherit; }
   .steps li::before { grid-row: 1 / span 3; margin: 0; font-size: 36px; }
 }
 @media (max-width: 760px) {
-  :root { --header: 104px; }
+  :root { --header: 106px; }
+  /* Two rows on a phone, so it steps away while you read down the page (header.js) and is
+     back when you scroll up, or when a key brings focus into it. */
+  .top { transition: transform 0.25s ease, border-color 0.2s; }
+  html.is-header-away { scroll-padding-top: 12px; }
+  html.is-header-away .top:not(:focus-within) { transform: translateY(-100%); }
   .top-inner { flex-wrap: wrap; gap: 0; padding-top: 10px; }
   .brand { height: 44px; }
   .theme { margin-left: auto; }
@@ -521,11 +546,27 @@ button { font: inherit; color: inherit; }
   .demo-count { display: none; }
   .demo-title { flex: 1; }
   .chart-card { padding: 16px; }
+  .chart-card .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: stretch; }
+  .chart-card .seg button { padding: 8px 6px; font-size: 13.5px; line-height: 1.25; }
+  .steps li { grid-template-columns: 40px minmax(0, 1fr); column-gap: 6px; }
+  .steps li::before { font-size: 30px; }
   .kpis { grid-template-columns: 1fr 1fr; }
   .kpis div:last-child { display: none; }
   .promises li { grid-template-columns: 36px minmax(0, 1fr); }
   .foot-inner { gap: 10px 18px; }
   .brand-small { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  /* The four sections spread across the phone, the first lined up with the name above. */
+  .sections { justify-content: space-between; padding-inline: calc(var(--gutter) - 8px); }
+  .sections a { padding-inline: 8px; }
+  .sections a[aria-current="true"]::after { left: 8px; right: 8px; }
+}
+@media (max-width: 350px) {
+  .sections { padding-inline: calc(var(--gutter) - 6px); }
+  .sections a { padding-inline: 6px; font-size: 14px; }
+  .sections a[aria-current="true"]::after { left: 6px; right: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -535,4 +576,5 @@ button { font: inherit; color: inherit; }
   .story .slide.is-on .in { animation: none; }
   .story, .band-wrapped::before { transition: none; }
   .demo-toast { transition: none; }
+  .top { transition: none; }
 }

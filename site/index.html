@@ -6,6 +6,8 @@
 <title>Paddock: every Claude Code and Codex session, in one place</title>
 <meta name="description" content="See, close and resume every Claude Code and Codex session across all your accounts, from one page on your own computer. Free and open source, for macOS, Linux and Windows.">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef2f5" media="(prefers-color-scheme: light)" data-light>
+<meta name="theme-color" content="#0c1218" media="(prefers-color-scheme: dark)" data-dark>
 <meta property="og:title" content="Paddock">
 <meta property="og:description" content="Every Claude Code and Codex session on your machine, in one place.">
 <meta property="og:type" content="website">
@@ -27,14 +29,10 @@
       <span>Paddock</span>
     </a>
     <nav class="sections" aria-label="Sections of this page">
-      <a href="#looks">Layouts</a>
-      <a href="#does">Try it</a>
+      <a href="#looks">Features</a>
       <a href="#wrapped">Wrapped</a>
       <a href="leaderboard/" data-section="leaderboard">Leaderboard</a>
-      <a href="#usage">Usage</a>
-      <a href="#never">Promises</a>
       <a href="#install">Install</a>
-      <a href="#support">Support</a>
     </nav>
     <button type="button" class="theme" data-theme-toggle data-choice="system" aria-label="Theme: System. Switch to Light." title="Theme: System" hidden>
       <svg viewBox="0 0 24 24" data-shows="system" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
@@ -65,6 +63,11 @@
             <button type="button" class="copy" data-copy>Copy</button>
           </div>
         </div>
+        <div class="away away-hero">
+          <svg class="away-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></svg>
+          <p><b>Paddock runs on your computer.</b> Open paddockcli.com on the Mac, Linux or Windows computer where you use Claude Code or Codex, and install it there with one line.</p>
+          <button type="button" class="away-share" data-share hidden>Share this page</button>
+        </div>
       </div>
 
       <div class="looks" id="looks" aria-labelledby="looks-title">
@@ -83,29 +86,29 @@
           <div class="window-view">
             <figure class="look" id="look-player" role="tabpanel" aria-labelledby="tab-player">
               <picture>
-                <source srcset="shots/player-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="shots/player-light.webp" width="2560" height="1600" alt="The Player layout: projects down the left as playlists with generated cover art, the sessions that are open now in the middle, and a queue on the right listing what needs you, then what is working.">
+                <source srcset="shots/player-dark-1280.webp 1280w, shots/player-dark.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" media="(prefers-color-scheme: dark)" data-dark>
+                <img src="shots/player-light.webp" srcset="shots/player-light-1280.webp 1280w, shots/player-light.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" decoding="async" width="2560" height="1600" alt="The Player layout: projects down the left as playlists with generated cover art, the sessions that are open now in the middle, and a queue on the right listing what needs you, then what is working.">
               </picture>
               <figcaption>Projects as playlists, what needs you as the queue, and a bar that always shows the session to open next.</figcaption>
             </figure>
             <figure class="look" id="look-classic" role="tabpanel" aria-labelledby="tab-classic" hidden>
               <picture>
-                <source srcset="shots/classic-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="shots/classic-light.webp" width="2560" height="1600" loading="lazy" alt="The Classic layout: folders on the left, and every session in one list with its account, its state (working, blocked, idle) and when it was last active.">
+                <source srcset="shots/classic-dark-1280.webp 1280w, shots/classic-dark.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" media="(prefers-color-scheme: dark)" data-dark>
+                <img src="shots/classic-light.webp" srcset="shots/classic-light-1280.webp 1280w, shots/classic-light.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" decoding="async" width="2560" height="1600" loading="lazy" alt="The Classic layout: folders on the left, and every session in one list with its account, its state (working, blocked, idle) and when it was last active.">
               </picture>
               <figcaption>Every session in one list, with folders, filters by account and state, and alerts when one starts waiting for you.</figcaption>
             </figure>
             <figure class="look" id="look-finder" role="tabpanel" aria-labelledby="tab-finder" hidden>
               <picture>
-                <source srcset="shots/finder-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="shots/finder-light.webp" width="2560" height="1600" loading="lazy" alt="The Finder layout: a sidebar with Recents, Needs you, Open now, Usage and the accounts, and the sessions of a project folder shown like files.">
+                <source srcset="shots/finder-dark-1280.webp 1280w, shots/finder-dark.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" media="(prefers-color-scheme: dark)" data-dark>
+                <img src="shots/finder-light.webp" srcset="shots/finder-light-1280.webp 1280w, shots/finder-light.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" decoding="async" width="2560" height="1600" loading="lazy" alt="The Finder layout: a sidebar with Recents, Needs you, Open now, Usage and the accounts, and the sessions of a project folder shown like files.">
               </picture>
               <figcaption>Folders and sessions the way a Mac shows files, with Quick Look, Usage and a list, column or icon view.</figcaption>
             </figure>
             <figure class="look" id="look-simple" role="tabpanel" aria-labelledby="tab-simple" hidden>
               <picture>
-                <source srcset="shots/simple-dark.webp" media="(prefers-color-scheme: dark)" data-dark>
-                <img src="shots/simple-light.webp" width="2560" height="1600" loading="lazy" alt="The Simple layout: one card per project with the sessions that need you first, each with an Open or Resume button.">
+                <source srcset="shots/simple-dark-1280.webp 1280w, shots/simple-dark.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" media="(prefers-color-scheme: dark)" data-dark>
+                <img src="shots/simple-light.webp" srcset="shots/simple-light-1280.webp 1280w, shots/simple-light.webp 2560w" sizes="(max-width: 1228px) calc(100vw - 40px), 1160px" decoding="async" width="2560" height="1600" loading="lazy" alt="The Simple layout: one card per project with the sessions that need you first, each with an Open or Resume button.">
               </picture>
               <figcaption>One card per project, what needs you first, and one button to open or resume each session.</figcaption>
             </figure>
@@ -331,6 +334,11 @@
         <li>
           <h3>Run the install line in a terminal</h3>
           <p>It downloads the program for your system and checks it against the release’s SHA&#8209;256 list.</p>
+          <div class="away away-step">
+            <svg class="away-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></svg>
+            <p>Open this page on your computer to copy the install line.</p>
+            <button type="button" class="away-share" data-share hidden>Share this page</button>
+          </div>
           <div class="lines">
             <div>
               <span>macOS and Linux</span>
@@ -396,6 +404,7 @@
   </div>
 </footer>
 
+<script src="header.js" defer></script>
 <script src="site.js" defer></script>
 </body>
 </html>

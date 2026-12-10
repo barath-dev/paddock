@@ -8,6 +8,7 @@
   const CHOICES = ['system', 'light', 'dark'];
   const NAMES = { system: 'System', light: 'Light', dark: 'Dark' };
   const DARK = '(prefers-color-scheme: dark)';
+  const LIGHT = '(prefers-color-scheme: light)';
   const read = () => {
     try { return localStorage.getItem(KEY); } catch { return null; }
   };
@@ -23,9 +24,13 @@
     const root = document.documentElement;
     if (choice === 'system') delete root.dataset.theme;
     else root.dataset.theme = choice;
-    // Each screenshot's dark picture: always, never, or as the computer says.
-    for (const source of document.querySelectorAll('source[data-dark]')) {
-      source.media = choice === 'dark' ? 'all' : choice === 'light' ? 'not all' : DARK;
+    // Each screenshot's dark picture, and the phone's browser bar: always, never, or as the
+    // computer says.
+    for (const el of document.querySelectorAll('source[data-dark], meta[data-dark]')) {
+      el.setAttribute('media', choice === 'dark' ? 'all' : choice === 'light' ? 'not all' : DARK);
+    }
+    for (const el of document.querySelectorAll('meta[data-light]')) {
+      el.setAttribute('media', choice === 'light' ? 'all' : choice === 'dark' ? 'not all' : LIGHT);
     }
     const button = document.querySelector('[data-theme-toggle]');
     if (button) {

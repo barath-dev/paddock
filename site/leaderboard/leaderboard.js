@@ -70,12 +70,6 @@
   const youBar = $('[data-you]');
   const search = $('[data-search]');
 
-  // ------------------------------------------------------------------ the header
-  const top = $('.top');
-  const stuck = () => top.classList.toggle('is-stuck', scrollY > 4);
-  addEventListener('scroll', stuck, { passive: true });
-  stuck();
-
   // ------------------------------------------------------------------ the year
   for (const el of document.querySelectorAll('[data-year]')) el.textContent = String(year);
   if (thisYear > FIRST_YEAR) {
