@@ -30,7 +30,7 @@ export default function BoardTeaser() {
         </p>
         {some && (
           <div className="flex flex-wrap gap-x-8 gap-y-3">
-            <Figure label={`People in ${data.year}`} value={int(data.people)} />
+            <Figure label={`${data.people === 1 ? "Person" : "People"} in ${data.year}`} value={int(data.people)} />
             <Figure label="Middle tokens" value={MEASURES.tokens.big(data.middle.tokens)} />
             <Figure label="Middle days used" value={int(data.middle.days)} />
             <Figure label="Middle streak" value={`${int(data.middle.streak)} days`} />
