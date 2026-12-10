@@ -8,8 +8,8 @@ import { Counter } from "@/components/base/badges/counter";
 import { Button } from "@/components/base/buttons/button";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { cx } from "@/utils/cx";
-import { int, MEASURES, model, type Index, type Measure, type Person } from "./data";
-import { topShare, type LoadState } from "./use-index";
+import { MEASURES, model, type Index, type Measure, type Person } from "./data";
+import { peopleCount, topShare, type LoadState } from "./use-index";
 
 /** The pieces every leaderboard sample shares, built from BoardUI's own components. */
 
@@ -254,7 +254,7 @@ export function YouBar({ you, data, by }: { you: string; data: Index | null; by:
                 You’re #{me.place} by {m.name}
               </p>
               <p className="truncate text-caption-1-regular text-text-secondary">
-                Top {topShare(me.place, data.people)}% of {int(data.people)} people in {data.year}
+                {data.people <= 1 ? `The first one here in ${data.year}` : `Top ${topShare(me.place, data.people)}% of ${peopleCount(data.people)} in ${data.year}`}
               </p>
             </div>
             <Button size="small" variant="secondary" leadingIcon={RiFocus3Line} onClick={() => jumpTo(me.login)} tabIndex={rowShown ? -1 : 0}>

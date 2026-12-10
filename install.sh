@@ -61,6 +61,10 @@ if [ ! -e "$program" ] && [ -e "$HOME/.local/share/cc-sessions/cc-sessions" ]; t
   dir="$HOME/.local/share/cc-sessions"
   program="$dir/cc-sessions"
 fi
+# An update replaces a program that is already there; a first install starts Paddock at the
+# end of setup, which opens it in the browser.
+updating=no
+[ -e "$program" ] && updating=yes
 mkdir -p "$dir"
 chmod +x "$tmp/$asset"
 mv "$tmp/$asset" "$program"
@@ -77,5 +81,7 @@ else
 fi
 
 echo
-echo "If Paddock was already running, restart it to use the new version."
+if [ "$updating" = yes ]; then
+  echo "If Paddock was already running, restart it to use the new version."
+fi
 echo "From now on it keeps itself up to date (Settings > General > Updates to change that)."

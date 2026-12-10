@@ -1247,6 +1247,39 @@ fn setup_can_be_repeated() {
 }
 
 #[test]
+fn first_setup_starts_paddock() {
+    let mut m = Machine::new("first-run", 47835);
+    m.seal();
+    let config = m.state.join("config.json");
+
+    // No terminal and nothing asked for (an unattended install, CI): it ends as it always has.
+    let quiet = m.run(&["setup", "--yes"]);
+    assert!(quiet.status.success(), "{}", text(&quiet));
+    assert!(text(&quiet).contains("Start it with:") && !text(&quiet).contains("Starting Paddock"), "{}", text(&quiet));
+    assert!(!m.server_running());
+
+    // The first setup with --start (as with a person at the terminal) starts Paddock.
+    fs::remove_file(&config).unwrap();
+    let first = m.run(&["setup", "--yes", "--start", "--no-open"]);
+    assert!(first.status.success(), "{}", text(&first));
+    assert!(text(&first).contains("Paddock started.") && text(&first).contains("Paddock is running. Next time"), "{}", text(&first));
+    assert!(m.server_running());
+
+    // Setup again (changing an answer, or after an update) leaves the running one alone.
+    let pid = fs::read_to_string(m.state.join("ui.pid")).unwrap();
+    let again = m.run(&["setup", "--yes", "--start", "--no-open"]);
+    assert!(again.status.success() && !text(&again).contains("Starting Paddock"), "{}", text(&again));
+    assert_eq!(fs::read_to_string(m.state.join("ui.pid")).unwrap(), pid);
+
+    // --no-start keeps even a first setup from starting it.
+    assert!(m.run(&["stop"]).status.success());
+    fs::remove_file(&config).unwrap();
+    let held = m.run(&["setup", "--yes", "--start", "--no-start"]);
+    assert!(held.status.success() && !text(&held).contains("Starting Paddock"), "{}", text(&held));
+    assert!(!m.server_running());
+}
+
+#[test]
 fn an_install_from_before_the_rename_moves_over() {
     let m = Machine::new("old-name", 47830);
     // As cc-sessions 2.7 left it: the program and its command, its settings, the

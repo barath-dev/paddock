@@ -1531,6 +1531,8 @@
 
   refresh().then(() => { loadHistory(); loadTeams(); loadUsage(); loadBoard(); });
   addEventListener('cc-settings-closed', loadBoard);
+  // Joined from the sign-in dialog: the menu's Leaderboard link now picks you out.
+  addEventListener('cc-index-changed', loadBoard);
   setInterval(() => { if (!document.hidden) refresh(); }, 5000);
   setInterval(() => { if (!document.hidden) loadTeams(); }, 5000);
   setInterval(() => { if (!document.hidden) loadHistory(); }, 20000);

@@ -55,6 +55,11 @@ them works:
    the one line it would add to your shell's startup file, and keeps a backup.
 6. **Keep it up to date automatically** (default yes). See [Updates](#updates).
 
+When setup finishes the first time, Paddock opens in your browser. It asks you to sign in with
+GitHub, then offers to join the [global AI leaderboard](https://paddockcli.com/leaderboard/);
+choose **Join as @you** and your place opens in a new tab. Next time, type `paddock` or click
+its shortcut. (`--no-start` leaves it closed, for a scripted install.)
+
 Run `paddock setup` to change any answer later.
 
 ### Coming from cc-sessions
