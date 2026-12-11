@@ -511,7 +511,7 @@
               <span data-css="font-size:14px;font-weight:800;color:#ff8fa3">I’m</span>
               <h1 data-fx="slam" data-d="500" data-css="font-size:36px;line-height:.95;font-weight:900;letter-spacing:-.04em">${esc(D.persona.name)}</h1>
               <p data-fx="rise" data-d="900" data-css="margin-top:4px;font-size:13px;line-height:1.35;font-weight:600;color:#ffccd5">${esc(D.persona.line)}</p>
-              ${D.index ? `<p data-fx="rise" data-d="1100" data-css="margin-top:6px;font-size:12px;line-height:1.35;font-weight:800">${D.index.people <= 1 ? 'The first one in the AI index' : `Top ${D.index.tokens.top}% by tokens of ${plural(D.index.people, 'person', 'people')} in the AI index`}</p>` : ''}
+              ${D.index ? `<p data-fx="rise" data-d="1100" data-css="margin-top:6px;font-size:12px;line-height:1.35;font-weight:800">${D.index.people <= 1 ? 'The first one in the AI index' : `${D.index.tokens.top <= 50 ? `Top ${D.index.tokens.top}%` : `#${Number(D.index.tokens.place).toLocaleString()}`} by tokens of ${plural(D.index.people, 'person', 'people')} in the AI index`}</p>` : ''}
             </div>
           </div>
           <div data-css="display:grid;grid-template-columns:1fr 1fr;gap:8px">

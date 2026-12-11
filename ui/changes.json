@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.14.2",
+    "date": "2026-12-11",
+    "title": "Your place, said plainly",
+    "notes": [
+      "In the lower half of the leaderboard, Paddock now gives your place (“#2 of 2 people”, “#2 by streak”) in Settings › You, after joining and on Wrapped's last slide, instead of a “top 100%” that only meant last."
+    ]
+  },
+  {
     "version": "2.14.1",
     "date": "2026-12-10",
     "title": "The first one on the leaderboard",

@@ -150,3 +150,6 @@ export const peopleCount = (n: number) => `${Number(n || 0).toLocaleString("en-G
 
 /** "Top 4%" of everyone who joined, never "top 0%". */
 export const topShare = (place: number, people: number) => Math.max(1, Math.ceil((place / Math.max(1, people)) * 100));
+/** "Top 4%" reads well in the upper half only; below it the place says it plainly ("#2 of 2"),
+ * where "Top 100%" would only mean last. */
+export const upperHalf = (place: number, people: number) => topShare(place, people) <= 50;

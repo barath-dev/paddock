@@ -54,38 +54,65 @@ const CHROME = [
 ].find((p) => p && existsSync(p));
 if (!CHROME) fail("no Chrome found; set CHROME_PATH");
 
-const profile = mkdtempSync(join(tmpdir(), "paddock-cards-"));
-const flags = ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+// Chrome, started with its own throwaway profile. A fresh runner can take a while to start it the
+// first time, so it gets 45 s and a second go; if it still won't, the error says what Chrome said.
+const flags = ["--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 // GitHub's Ubuntu runners don't allow Chrome's sandbox; it only ever opens this site here.
 if (process.env.CI && process.platform === "linux") flags.push("--no-sandbox");
-const chrome = spawn(CHROME, [...flags, "about:blank"], { stdio: "ignore" });
 
+const forget = (dir) => {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {}
+};
+
+async function startChrome() {
+  const profile = mkdtempSync(join(tmpdir(), "paddock-cards-"));
+  const chrome = spawn(CHROME, [...flags, `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  let said = "";
+  chrome.stderr.on("data", (d) => (said = (said + d).slice(-3000)));
+  let ended = null;
+  const exited = new Promise((r) => chrome.once("exit", (code, signal) => r((ended = signal || `code ${code}`))));
+  chrome.once("error", (e) => (ended = e.message));
+  for (let i = 0; i < 450 && ended === null; i++) {
+    await sleep(100);
+    try {
+      const port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
+      if (port) return { chrome, profile, port, exited };
+    } catch {}
+  }
+  chrome.kill();
+  await Promise.race([exited, sleep(5000)]);
+  forget(profile);
+  const last = said.trim().split("\n").slice(-6).join("\n    ");
+  throw new Error(`Chrome didn't start (${ended === null ? "no answer in 45 s" : `it stopped: ${ended}`}). It said:\n    ${last || "nothing"}`);
+}
+
+let browser = null;
 let ws;
-const exited = new Promise((r) => chrome.once("exit", r));
 const done = async (code) => {
   try {
     ws?.close();
   } catch {}
-  chrome.kill();
   server.close();
-  // Chrome's profile goes once Chrome has let go of it; a leftover temp folder isn't a failure.
-  await Promise.race([exited, sleep(5000)]);
-  try {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  if (browser) {
+    browser.chrome.kill();
+    // Chrome's profile goes once Chrome has let go of it; a leftover temp folder isn't a failure.
+    await Promise.race([browser.exited, sleep(5000)]);
+    forget(browser.profile);
+  }
   rmSync(renderPage, { recursive: true, force: true });
   process.exit(code);
 };
 
 try {
-  let port = 0;
-  for (let i = 0; i < 150 && !port; i++) {
-    await sleep(100);
-    try {
-      port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
-    } catch {}
+  try {
+    browser = await startChrome();
+  } catch (e) {
+    console.error(`render-cards: ${e.message}\nTrying once more.`);
+    browser = await startChrome();
   }
-  if (!port) throw new Error("Chrome didn't start");
+  const { port } = browser;
   const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page");
   ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r, j) => {

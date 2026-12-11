@@ -1,5 +1,5 @@
 import { int, MEASURES, ORDER, tok, type Measure } from "./data";
-import { peopleCount, topShare } from "./use-index";
+import { peopleCount, topShare, upperHalf } from "./use-index";
 
 /**
  * A card of your place on the leaderboard. `drawFace` draws the face of the 3D card
@@ -167,6 +167,8 @@ function podium(ctx: CanvasRenderingContext2D, card: CardData, cx: number, floor
 /** "Top 4% by tokens" and "of 1,204 people on the global AI leaderboard", or the first one's. */
 export function standing(card: CardData) {
   if (card.people <= 1) return { head: "The first one on the leaderboard", sub: `The global AI leaderboard for Claude Code and Codex, ${card.year}` };
+  if (!upperHalf(card.place, card.people))
+    return { head: `#${int(card.place)} of ${peopleCount(card.people)} by ${MEASURES[card.by].name}`, sub: `The global AI leaderboard for Claude Code and Codex, ${card.year}` };
   return { head: `Top ${topShare(card.place, card.people)}% by ${MEASURES[card.by].name}`, sub: `of ${peopleCount(card.people)} on the global AI leaderboard` };
 }
 
@@ -275,10 +277,12 @@ export function drawFace(ctx: CanvasRenderingContext2D, card: CardData) {
     write(ctx, "The first one", right, bandY + 118, { size: 56, weight: 800, family: DISPLAY, color: step.ink, align: "right", max: 380, track: -1 });
     write(ctx, "on the leaderboard", right, bandY + 172, { size: 32, weight: 500, color: step.ink, align: "right", max: 380 });
   } else {
-    write(ctx, `Top ${topShare(card.place, card.people)}%`, right, bandY + 128, { size: 76, weight: 800, family: DISPLAY, color: step.ink, align: "right", max: 380, track: -1.5 });
+    const upper = upperHalf(card.place, card.people);
+    write(ctx, upper ? `Top ${topShare(card.place, card.people)}%` : `of ${int(card.people)}`, right, bandY + 128, { size: 76, weight: 800, family: DISPLAY, color: step.ink, align: "right", max: 380, track: -1.5 });
     write(ctx, `by ${MEASURES[card.by].name}`, right, bandY + 182, { size: 34, weight: 500, color: step.ink, align: "right", max: 380 });
   }
-  write(ctx, alone ? `The global AI leaderboard for Claude Code and Codex, ${card.year}` : `of ${peopleCount(card.people)} on the global AI leaderboard`, W / 2, 948, {
+  const plain = alone || !upperHalf(card.place, card.people);
+  write(ctx, plain ? `The global AI leaderboard for Claude Code and Codex, ${card.year}` : `of ${peopleCount(card.people)} on the global AI leaderboard`, W / 2, 948, {
     size: 32,
     color: MUTED,
     align: "center",
