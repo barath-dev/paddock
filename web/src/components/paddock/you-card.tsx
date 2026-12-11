@@ -10,7 +10,7 @@ import { ProgressBar } from "@/components/base/progress/progress";
 import { cx } from "@/utils/cx";
 import { MEASURES, ORDER, type Index, type Measure, type Person } from "./data";
 import { matching, PersonAvatar, Profile, YouTag } from "./parts";
-import { peopleCount, topShare } from "./use-index";
+import { peopleCount, topShare, upperHalf } from "./use-index";
 
 /**
  * Your place, for the person Paddock sent here (?you=): rank, how many you're ahead of, and each
@@ -70,10 +70,10 @@ export function YourPlace({
           <p className="text-body-regular text-text-secondary">by {MEASURES[by].name}</p>
         </div>
         <Chip color="lime" className="mb-1">
-          {alone ? "The first one here" : `Top ${top}%`}
+          {alone ? "The first one here" : upperHalf(me.place, data.people) ? `Top ${top}%` : `of ${peopleCount(data.people)}`}
         </Chip>
       </div>
-      {!alone && <Meter label="Ahead of" value={100 - top} valueLabel={`${100 - top}% of ${peopleCount(data.people)}`} />}
+      {!alone && top < 100 && <Meter label="Ahead of" value={100 - top} valueLabel={`${100 - top}% of ${peopleCount(data.people)}`} />}
 
       <div className="grid grid-cols-2 gap-2">
         {ORDER.map((m) => {
